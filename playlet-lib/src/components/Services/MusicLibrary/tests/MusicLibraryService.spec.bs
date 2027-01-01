@@ -1,0 +1,236 @@
+import "pkg:/components/Services/MusicLibrary/MusicLibraryService.bs"
+import "pkg:/source/utils/RegistryUtils.bs"
+
+namespace Tests
+
+    @suite
+    class MusicLibraryServiceTests extends Rooibos.BaseTestSuite
+
+        protected override function beforeEach()
+            m.preferences = { "music.history_enabled": true }
+            m.ClearLibrary()
+        end function
+
+        protected override function afterEach()
+            m.ClearLibrary()
+        end function
+
+        private function ClearLibrary() as void
+            RegistryUtils.Delete(MusicLibraryService.RECENT_KEY)
+            RegistryUtils.Delete(MusicLibraryService.FAVORITES_KEY)
+        end function
+
+        private function Track(videoId as string) as object
+            return {
+                type: "track"
+                videoId: videoId
+                title: "Title " + videoId
+                artist: "Artist " + videoId
+                album: "Album"
+                durationText: "3:05"
+                durationSeconds: 185
+                thumbnail: "https://example.com/" + videoId
+            }
+        end function
+
+        private function MinimalEntry(videoId as string) as object
+            return {
+                type: "track"
+                videoId: videoId
+            }
+        end function
+
+        private function MinimalEntries(prefix as string, count as integer) as object
+            entries = []
+            for i = 0 to count - 1
+                entries.Push(m.MinimalEntry(prefix + i.ToStr()))
+            end for
+            return entries
+        end function
+
+        @describe("MusicLibraryService recently played")
+
+        @it("returns empty lists when nothing is stored")
+        function _()
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences), [])
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences), [])
+        end function
+
+        @it("adds recently played tracks newest first with playedAt")
+        function _()
+            first = m.Track("first")
+            MusicLibraryService.AddToRecentlyPlayed(first, m.preferences)
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("second"), m.preferences)
+
+            recent = MusicLibraryService.GetRecentlyPlayed(m.preferences)
+            m.assertEqual(recent.Count(), 2)
+            m.assertEqual(recent[0].videoId, "second")
+            m.assertEqual(recent[1].videoId, "first")
+            m.assertEqual(recent[0].type, "track")
+            m.assertEqual(recent[0].title, "Title second")
+            m.assertEqual(recent[0].artist, "Artist second")
+            m.assertEqual(recent[0].album, "Album")
+            m.assertEqual(recent[0].durationText, "3:05")
+            m.assertEqual(recent[0].durationSeconds, 185)
+            m.assertEqual(recent[0].thumbnail, "https://example.com/second")
+            m.assertTrue(recent[0].playedAt > 0, "playedAt is epoch seconds")
+            m.assertFalse(first.DoesExist("playedAt"), "caller track is not mutated")
+        end function
+
+        @it("dedupes recently played by videoId and moves the track to the front")
+        function _()
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("a"), m.preferences)
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("b"), m.preferences)
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("a"), m.preferences)
+
+            recent = MusicLibraryService.GetRecentlyPlayed(m.preferences)
+            m.assertEqual(recent.Count(), 2)
+            m.assertEqual(recent[0].videoId, "a")
+            m.assertEqual(recent[1].videoId, "b")
+        end function
+
+        @it("ignores invalid tracks and tracks without videoId")
+        function _()
+            MusicLibraryService.AddToRecentlyPlayed(invalid, m.preferences)
+            MusicLibraryService.AddToRecentlyPlayed({}, m.preferences)
+            MusicLibraryService.AddToRecentlyPlayed({ videoId: "" }, m.preferences)
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences), [])
+        end function
+
+        @it("caps recently played at 50 entries")
+        function _()
+            RegistryUtils.Write(MusicLibraryService.RECENT_KEY, FormatJson(m.MinimalEntries("r", 55)))
+            recent = MusicLibraryService.GetRecentlyPlayed(m.preferences)
+            m.assertEqual(recent.Count(), 50)
+            m.assertEqual(recent[0].videoId, "r0")
+            m.assertEqual(recent[49].videoId, "r49")
+
+            m.ClearLibrary()
+            RegistryUtils.Write(MusicLibraryService.RECENT_KEY, FormatJson(m.MinimalEntries("r", 50)))
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("new"), m.preferences)
+            recent = MusicLibraryService.GetRecentlyPlayed(m.preferences)
+            m.assertEqual(recent.Count(), 50)
+            m.assertEqual(recent[0].videoId, "new")
+            m.assertEqual(recent[49].videoId, "r48")
+        end function
+
+        @it("handles corrupt registry data without crashing")
+        function _()
+            RegistryUtils.Write(MusicLibraryService.RECENT_KEY, "{not json")
+            RegistryUtils.Write(MusicLibraryService.FAVORITES_KEY, "{}")
+
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences), [])
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences), [])
+            m.assertFalse(MusicLibraryService.IsFavorite("a", m.preferences))
+
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("a"), m.preferences)
+            m.assertTrue(MusicLibraryService.ToggleFavorite(m.Track("a"), m.preferences))
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences).Count(), 1)
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences).Count(), 1)
+        end function
+
+        @it("filters invalid entries and duplicate videoIds from stored data")
+        function _()
+            stored = [
+                invalid
+                { videoId: "" }
+                m.Track("a")
+                m.Track("b")
+                m.Track("a")
+            ]
+            RegistryUtils.Write(MusicLibraryService.RECENT_KEY, FormatJson(stored))
+            RegistryUtils.Write(MusicLibraryService.FAVORITES_KEY, FormatJson(stored))
+
+            recent = MusicLibraryService.GetRecentlyPlayed(m.preferences)
+            m.assertEqual(recent.Count(), 2)
+            m.assertEqual(recent[0].videoId, "a")
+            m.assertEqual(recent[1].videoId, "b")
+
+            favorites = MusicLibraryService.GetFavorites(m.preferences)
+            m.assertEqual(favorites.Count(), 2)
+            m.assertEqual(favorites[0].videoId, "a")
+            m.assertEqual(favorites[1].videoId, "b")
+        end function
+
+        @it("respects music.history_enabled")
+        function _()
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("a"), m.preferences)
+            disabled = { "music.history_enabled": false }
+
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(disabled), [])
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("b"), disabled)
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences).Count(), 1)
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences)[0].videoId, "a")
+
+            ' Missing preference defaults to enabled.
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed({}).Count(), 1)
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(invalid).Count(), 1)
+        end function
+
+        @it("clears recently played without touching favorites")
+        function _()
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("a"), m.preferences)
+            MusicLibraryService.ToggleFavorite(m.Track("a"), m.preferences)
+
+            MusicLibraryService.ClearRecentlyPlayed(m.preferences)
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences), [])
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences).Count(), 1)
+        end function
+
+        @describe("MusicLibraryService favorites")
+
+        @it("toggles favorites by videoId")
+        function _()
+            track = m.Track("fav")
+            m.assertTrue(MusicLibraryService.ToggleFavorite(track, m.preferences))
+            m.assertTrue(MusicLibraryService.IsFavorite("fav", m.preferences))
+            favorites = MusicLibraryService.GetFavorites(m.preferences)
+            m.assertEqual(favorites.Count(), 1)
+            m.assertEqual(favorites[0].videoId, "fav")
+            m.assertEqual(favorites[0].title, "Title fav")
+            m.assertEqual(favorites[0].durationSeconds, 185)
+            m.assertFalse(favorites[0].DoesExist("playedAt"))
+
+            m.assertFalse(MusicLibraryService.ToggleFavorite(track, m.preferences))
+            m.assertFalse(MusicLibraryService.IsFavorite("fav", m.preferences))
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences), [])
+        end function
+
+        @it("ignores invalid favorites and empty videoIds")
+        function _()
+            m.assertFalse(MusicLibraryService.ToggleFavorite(invalid, m.preferences))
+            m.assertFalse(MusicLibraryService.ToggleFavorite({ videoId: "" }, m.preferences))
+            m.assertFalse(MusicLibraryService.IsFavorite("", m.preferences))
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences), [])
+        end function
+
+        @it("caps favorites at 200 entries")
+        function _()
+            RegistryUtils.Write(MusicLibraryService.FAVORITES_KEY, FormatJson(m.MinimalEntries("f", 205)))
+            favorites = MusicLibraryService.GetFavorites(m.preferences)
+            m.assertEqual(favorites.Count(), 200)
+            m.assertEqual(favorites[0].videoId, "f0")
+            m.assertEqual(favorites[199].videoId, "f199")
+
+            m.ClearLibrary()
+            RegistryUtils.Write(MusicLibraryService.FAVORITES_KEY, FormatJson(m.MinimalEntries("f", 200)))
+            m.assertTrue(MusicLibraryService.ToggleFavorite(m.Track("new"), m.preferences))
+            favorites = MusicLibraryService.GetFavorites(m.preferences)
+            m.assertEqual(favorites.Count(), 200)
+            m.assertEqual(favorites[0].videoId, "new")
+            m.assertEqual(favorites[199].videoId, "f198")
+        end function
+
+        @it("clears favorites without touching recently played")
+        function _()
+            MusicLibraryService.AddToRecentlyPlayed(m.Track("a"), m.preferences)
+            MusicLibraryService.ToggleFavorite(m.Track("a"), m.preferences)
+
+            MusicLibraryService.ClearFavorites(m.preferences)
+            m.assertEqual(MusicLibraryService.GetFavorites(m.preferences), [])
+            m.assertEqual(MusicLibraryService.GetRecentlyPlayed(m.preferences).Count(), 1)
+        end function
+
+    end class
+
+end namespace

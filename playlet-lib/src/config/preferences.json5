@@ -235,6 +235,20 @@
     ],
   },
   {
+    displayText: "Music library",
+    key: "music",
+    description: "Local music library preferences",
+    children: [
+      {
+        displayText: "Save recently played",
+        key: "music.history_enabled",
+        description: "Keep a local list of recently played tracks on this device",
+        type: "boolean",
+        defaultValue: true,
+      },
+    ],
+  },
+  {
     displayText: "Miscellaneous",
     key: "misc",
     description: "Misc. preferences",
