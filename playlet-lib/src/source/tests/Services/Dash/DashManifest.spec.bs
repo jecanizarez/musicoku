@@ -115,6 +115,70 @@ namespace Tests
             m.assertEqual(drmByRep["136"], [])
         end function
 
+        @describe("DashManifest.FromVideoMetadata audio-only")
+
+        function AudioOnlyManifest(formats as object, overrides = {} as object) as object
+            metadata = {
+                videoId: "v"
+                lengthSeconds: 100
+                isPostLiveDvr: false
+                adaptiveFormats: formats
+                storyboards: [{ interval: 2000, storyboardWidth: 5, storyboardHeight: 5, storyboardCount: 2, width: 160, height: 90, count: 40, templateUrl: "https://i.ytimg.com/sb/v/$M.jpg" }]
+            }
+            metadata.Append(overrides)
+            manifest = new DashManifest("")
+            xmlString = manifest.FromVideoMetadata(metadata, {}, false, true)
+            xml = CreateObject("roXMLElement")
+            xml.Parse(xmlString)
+            sets = []
+            for each adaptationSet in xml.GetNamedElements("Period").GetNamedElements("AdaptationSet")
+                reps = []
+                for each representation in adaptationSet.GetNamedElements("Representation")
+                    reps.Push(representation@id)
+                end for
+                sets.Push({ contentType: adaptationSet@contentType, mimeType: adaptationSet@mimeType, reps: reps })
+            end for
+            return { xml: xml, xmlString: xmlString, sets: sets }
+        end function
+
+        @it("keeps only audio AdaptationSets, leaving out video and storyboards")
+        function _()
+            result = m.AudioOnlyManifest([
+                m.DrmFormat("137", `video/mp4; codecs="avc1.640028"`, invalid)
+                m.DrmFormat("251", `audio/webm; codecs="opus"`, invalid)
+                m.DrmFormat("140", `audio/mp4; codecs="mp4a.40.2"`, invalid)
+            ])
+            m.assertEqual(result.sets.Count(), 2)
+            for each set in result.sets
+                m.assertEqual(set.contentType, "audio")
+            end for
+            m.assertEqual(result.xmlString.InStr("[ERROR]"), -1)
+        end function
+
+        @it("reports an error when there are no audio formats")
+        function _()
+            result = m.AudioOnlyManifest([
+                m.DrmFormat("137", `video/mp4; codecs="avc1.640028"`, invalid)
+            ])
+            m.assertEqual(result.sets.Count(), 0)
+            m.assertTrue(result.xmlString.InStr("[ERROR] No audio streams found") > 0)
+        end function
+
+        @it("keeps the live manifest path for audio-only content")
+        function _()
+            result = m.AudioOnlyManifest([
+                m.DrmFormat("251", `audio/webm; codecs="opus"`, invalid)
+            ], {
+                liveNow: true
+                liveSegmentDurationMs: 2000
+                liveWindowSegments: 10
+                liveAvailabilityStartUtc: "2026-01-01T00:00:00.000Z"
+            })
+            m.assertEqual(result.sets.Count(), 1)
+            m.assertEqual(result.sets[0].contentType, "audio")
+            m.assertEqual(result.xml@type, "dynamic")
+        end function
+
         @describe("DashManifest.FillLiveManifest")
 
         ' The filled startNumber, <S> entries ({ t, d, r }) and now.

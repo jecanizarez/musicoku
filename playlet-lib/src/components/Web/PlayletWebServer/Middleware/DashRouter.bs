@@ -91,6 +91,7 @@ namespace Http
             videoLoadId = ValidString(request.query.videoLoadId)
             local = request.query.local
             quality = request.query.quality
+            audioOnly = ValidString(request.query.audioOnly) = "true"
 
             if videoLoadId = ""
                 response.Default(400, "Missing video load id")
@@ -110,9 +111,9 @@ namespace Http
             isLocal = ValidString(local) = "true"
 
             if ValidBool(metadata.liveNow)
-                xmlContent = m.GetLiveManifest(metadata, videoLoadId, ValidString(quality), isLocal)
+                xmlContent = m.GetLiveManifest(metadata, videoLoadId, ValidString(quality), isLocal, audioOnly)
             else
-                xmlContent = m.dashManifest.FromVideoMetadata(metadata, m.CreateQualityFilter(quality), isLocal)
+                xmlContent = m.dashManifest.FromVideoMetadata(metadata, m.CreateQualityFilter(quality), isLocal, audioOnly)
                 m.ReportManifestErrors(xmlContent, videoLoadId)
                 WriteAsciiFile("cachefs:/last_generated_dash.xml", xmlContent)
             end if
@@ -214,11 +215,11 @@ namespace Http
 
         ' Between live manifest requests only the live head and the clock change: the
         ' manifest is built once per video load and output options, then filled in per request.
-        function GetLiveManifest(metadata as object, videoLoadId as string, quality as string, isLocal as boolean) as string
-            templateKey = `${quality}|${isLocal}|${m.dashManifest.invidiousInstance}|${m.dashManifest.disableAutoDubbed}`
+        function GetLiveManifest(metadata as object, videoLoadId as string, quality as string, isLocal as boolean, audioOnly = false as boolean) as string
+            templateKey = `${quality}|${isLocal}|${audioOnly}|${m.dashManifest.invidiousInstance}|${m.dashManifest.disableAutoDubbed}`
             isNewTemplate = m.liveManifestTemplateKey <> templateKey
             if isNewTemplate
-                m.liveManifestTemplate = m.dashManifest.FromVideoMetadata(metadata, m.CreateQualityFilter(quality), isLocal)
+                m.liveManifestTemplate = m.dashManifest.FromVideoMetadata(metadata, m.CreateQualityFilter(quality), isLocal, audioOnly)
                 m.liveManifestTemplateKey = templateKey
             end if
 
