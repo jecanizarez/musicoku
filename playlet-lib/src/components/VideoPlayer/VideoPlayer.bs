@@ -164,6 +164,9 @@ function PlayWithContent(contentNode as object)
     if IsAssociativeArray(metadata)
         videoContentNode.AddFields({ metadata: metadata })
     end if
+    if contentNode.hasField("audioOnly") and ValidBool(contentNode.audioOnly)
+        videoContentNode.AddFields({ audioOnly: true })
+    end if
 
     StartVideoContentJob(videoContentNode)
 

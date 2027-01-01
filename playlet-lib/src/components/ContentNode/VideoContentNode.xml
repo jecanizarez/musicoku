@@ -21,6 +21,7 @@
         <field id="timestamp" type="integer" value="-1" />
         <field id="title" type="string" />
         <field id="videoId" type="string" />
+        <field id="audioOnly" type="boolean" value="false" />
         <field id="viewCountText" type="string" />
         <!-- lines is from the tv client (author name + video info) -->
         <field id="lines" type="stringarray" />
