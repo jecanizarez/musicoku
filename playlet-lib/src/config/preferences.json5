@@ -126,7 +126,7 @@
         key: "sponsorblock.enabled",
         description: "Enable SponsorBlock",
         type: "boolean",
-        defaultValue: true,
+        defaultValue: false,
       },
       {
         displayText: "Show notifications",
