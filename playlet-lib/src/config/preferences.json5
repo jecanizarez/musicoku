@@ -126,7 +126,7 @@
         key: "sponsorblock.enabled",
         description: "Enable SponsorBlock",
         type: "boolean",
-        defaultValue: true,
+        defaultValue: false,
       },
       {
         displayText: "Show notifications",
@@ -231,6 +231,20 @@
           { displayText: "Português", value: "pt_BR" },
           { displayText: "Русский", value: "ru_RU" },
         ],
+      },
+    ],
+  },
+  {
+    displayText: "Music library",
+    key: "music",
+    description: "Local music library preferences",
+    children: [
+      {
+        displayText: "Save recently played",
+        key: "music.history_enabled",
+        description: "Keep a local list of recently played tracks on this device",
+        type: "boolean",
+        defaultValue: true,
       },
     ],
   },

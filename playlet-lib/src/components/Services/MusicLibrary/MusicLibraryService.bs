@@ -1,0 +1,219 @@
+import "pkg:/source/utils/RegistryUtils.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/TimeUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace MusicLibraryService
+    ' Each list is stored as a compact JSON array so the two can be read,
+    ' validated and cleared independently.
+    const RECENT_KEY = "musicoku_library_recent"
+    const FAVORITES_KEY = "musicoku_library_favorites"
+    const HISTORY_ENABLED_PREFERENCE = "music.history_enabled"
+
+    const MAX_RECENT = 50
+    const MAX_FAVORITES = 200
+
+    function AddToRecentlyPlayed(track as object, preferences as object) as void
+        if not IsHistoryEnabled(preferences)
+            return
+        end if
+
+        normalized = NormalizeTrack(track)
+        if normalized = invalid
+            return
+        end if
+
+        recent = ReadRecent()
+        recent = RemoveByVideoId(recent, normalized.videoId)
+        normalized["playedAt"] = TimeUtils.Now().AsSeconds()
+        recent.Unshift(normalized)
+        TrimTo(recent, MAX_RECENT)
+        WriteList(RECENT_KEY, recent)
+    end function
+
+    function GetRecentlyPlayed(preferences as object) as object
+        if not IsHistoryEnabled(preferences)
+            return []
+        end if
+        return ReadRecent()
+    end function
+
+    function ToggleFavorite(track as object, _preferences as object) as boolean
+        normalized = NormalizeTrack(track)
+        if normalized = invalid
+            return false
+        end if
+
+        favorites = ReadFavorites()
+        index = FindByVideoId(favorites, normalized.videoId)
+        if index >= 0
+            favorites.Delete(index)
+            WriteList(FAVORITES_KEY, favorites)
+            return false
+        end if
+
+        favorites.Unshift(normalized)
+        TrimTo(favorites, MAX_FAVORITES)
+        WriteList(FAVORITES_KEY, favorites)
+        return true
+    end function
+
+    function IsFavorite(videoId as string, _preferences as object) as boolean
+        if StringUtils.IsNullOrEmpty(videoId)
+            return false
+        end if
+        return FindByVideoId(ReadFavorites(), videoId) >= 0
+    end function
+
+    function GetFavorites(_preferences as object) as object
+        return ReadFavorites()
+    end function
+
+    function ClearRecentlyPlayed(_preferences as object) as void
+        RegistryUtils.Delete(RECENT_KEY)
+    end function
+
+    function ClearFavorites(_preferences as object) as void
+        RegistryUtils.Delete(FAVORITES_KEY)
+    end function
+
+    function IsHistoryEnabled(preferences as dynamic) as boolean
+        if preferences = invalid
+            return true
+        end if
+        enabled = preferences[HISTORY_ENABLED_PREFERENCE]
+        if IsBool(enabled)
+            return enabled
+        end if
+        return true
+    end function
+
+    function ReadRecent() as object
+        items = ReadList(RECENT_KEY)
+        result = []
+        seen = {}
+        for each item in items
+            if result.Count() >= MAX_RECENT
+                exit for
+            end if
+            entry = NormalizeRecentEntry(item)
+            if entry = invalid
+                continue for
+            end if
+            if seen.DoesExist(entry.videoId)
+                continue for
+            end if
+            seen[entry.videoId] = true
+            result.Push(entry)
+        end for
+        return result
+    end function
+
+    function ReadFavorites() as object
+        items = ReadList(FAVORITES_KEY)
+        result = []
+        seen = {}
+        for each item in items
+            if result.Count() >= MAX_FAVORITES
+                exit for
+            end if
+            entry = NormalizeTrack(item)
+            if entry = invalid
+                continue for
+            end if
+            if seen.DoesExist(entry.videoId)
+                continue for
+            end if
+            seen[entry.videoId] = true
+            result.Push(entry)
+        end for
+        return result
+    end function
+
+    function ReadList(key as string) as object
+        raw = RegistryUtils.Read(key)
+        if StringUtils.IsNullOrEmpty(raw)
+            return []
+        end if
+        parsed = StringUtils.ParseJsonSafe(raw)
+        if not IsArray(parsed)
+            return []
+        end if
+        return parsed
+    end function
+
+    function WriteList(key as string, items as object) as void
+        if items = invalid or items.Count() = 0
+            RegistryUtils.Delete(key)
+            return
+        end if
+        RegistryUtils.Write(key, FormatJson(items))
+    end function
+
+    ' Returns a clean Track associative array containing only the contract
+    ' fields, or invalid when the track cannot be identified by videoId.
+    function NormalizeTrack(track as dynamic) as dynamic
+        if not IsAssociativeArray(track)
+            return invalid
+        end if
+        videoId = ValidString(track.videoId)
+        if StringUtils.IsNullOrEmpty(videoId)
+            return invalid
+        end if
+
+        durationSeconds = 0
+        if IsNumber(track.durationSeconds)
+            durationSeconds = Int(track.durationSeconds)
+        end if
+
+        return {
+            type: "track"
+            videoId: videoId
+            title: ValidString(track.title)
+            artist: ValidString(track.artist)
+            album: ValidString(track.album)
+            durationText: ValidString(track.durationText)
+            durationSeconds: durationSeconds
+            thumbnail: ValidString(track.thumbnail)
+        }
+    end function
+
+    function NormalizeRecentEntry(entry as dynamic) as dynamic
+        track = NormalizeTrack(entry)
+        if track = invalid
+            return invalid
+        end if
+        playedAt = 0
+        if IsAssociativeArray(entry) and IsNumber(entry.playedAt)
+            playedAt = Int(entry.playedAt)
+        end if
+        track["playedAt"] = playedAt
+        return track
+    end function
+
+    function RemoveByVideoId(items as object, videoId as string) as object
+        result = []
+        for each item in items
+            if item.videoId <> videoId
+                result.Push(item)
+            end if
+        end for
+        return result
+    end function
+
+    function FindByVideoId(items as object, videoId as string) as integer
+        for i = 0 to items.Count() - 1
+            if items[i].videoId = videoId
+                return i
+            end if
+        end for
+        return -1
+    end function
+
+    function TrimTo(items as object, maxItems as integer) as void
+        while items.Count() > maxItems
+            items.Pop()
+        end while
+    end function
+
+end namespace
