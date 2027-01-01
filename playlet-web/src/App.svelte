@@ -4,48 +4,23 @@
   import { PlayletApi } from "lib/Api/PlayletApi";
   import {
     appStateStore,
-    bookmarksStore,
-    homeLayoutFileStore,
-    homeLayoutStore,
-    invidiousVideoApiStore,
-    playletStateStore,
     preferencesModelStore,
-    searchHistoryStore,
-    sponsorBlockConfigStore,
+    playletStateStore,
     userPreferencesStore,
   } from "lib/Stores";
   import BottomNavigation from "lib/BottomNavigation.svelte";
-  import HomeScreen from "lib/Screens/HomeScreen.svelte";
-  import type { AppState } from "lib/Types";
-  import SearchScreen from "lib/Screens/SearchScreen.svelte";
-  import SettingsScreen from "lib/Screens/SettingsScreen.svelte";
-  import InfoScreen from "lib/Screens/InfoScreen.svelte";
-  import LinkDragDrop from "lib/LinkDragDrop.svelte";
-  import BookmarksScreen from "lib/Screens/BookmarksScreen.svelte";
+  import MusicSearchScreen from "lib/Screens/MusicSearchScreen.svelte";
   import RemoteControlScreen from "lib/Screens/RemoteControlScreen.svelte";
+  import SettingsScreen from "lib/Screens/SettingsScreen.svelte";
+  import NowPlayingBar from "lib/NowPlayingBar.svelte";
   import { fetchLocale } from "lib/Api/Locale";
+  import type { AppState } from "lib/Types";
   import Toast from "lib/Toast.svelte";
 
   onMount(() => {
     PlayletApi.getState().then((value) => {
       playletStateStore.set(value);
-      fetchLocale(value.device?.current_locale);
-    });
-
-    PlayletApi.getHomeLayout().then((value) => {
-      homeLayoutStore.set(value);
-    });
-
-    PlayletApi.getHomeLayoutFile().then((value) => {
-      homeLayoutFileStore.set(value);
-    });
-
-    PlayletApi.getSponsorBlockConfigFile().then((value) => {
-      sponsorBlockConfigStore.set(value);
-    });
-
-    PlayletApi.getInvidiousVideoApiFile().then((apiDefinitions) => {
-      invidiousVideoApiStore.set(apiDefinitions);
+      fetchLocale(value?.device?.current_locale);
     });
 
     PlayletApi.getPreferencesFile().then((value) => {
@@ -54,14 +29,6 @@
 
     PlayletApi.getUserPreferences().then((value) => {
       userPreferencesStore.set(value);
-    });
-
-    PlayletApi.getSearchHistory().then((value) => {
-      searchHistoryStore.set(value);
-    });
-
-    PlayletApi.getBookmarkFeeds().then((value) => {
-      bookmarksStore.set(value);
     });
   });
 
@@ -72,25 +39,18 @@
 </script>
 
 <main>
-  <LinkDragDrop />
-
   <NavBar />
-  <!-- 
+  <NowPlayingBar />
+  <!--
     Bottom navigation is of 4rem height, plus the safe area at the bottom.
     Added so that bottom navigation does not overlap with the content.
   -->
   <div style="margin-bottom: calc(4rem + env(safe-area-inset-bottom))">
-    <SearchScreen visibility={currentScreen == "search"} />
-
-    <HomeScreen visibility={currentScreen == "home"} />
-
-    <BookmarksScreen visibility={currentScreen == "bookmarks"} />
-
-    <SettingsScreen visibility={currentScreen == "settings"} />
+    <MusicSearchScreen visibility={currentScreen == "search"} />
 
     <RemoteControlScreen visibility={currentScreen == "remote"} />
 
-    <InfoScreen visibility={currentScreen == "info"} />
+    <SettingsScreen visibility={currentScreen == "settings"} />
   </div>
   <BottomNavigation />
 </main>
