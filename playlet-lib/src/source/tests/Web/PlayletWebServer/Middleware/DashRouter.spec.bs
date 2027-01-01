@@ -72,6 +72,44 @@ namespace Tests
             m.assertEqual(m.router.GetMetadata("load1").videoId, "first")
         end function
 
+        @describe("DashRouter.GenerateDashManifest audioOnly")
+
+        function GenerateManifest(query as object) as object
+            response = {
+                http_code: 0
+                Default: function(code as integer, _message as string) as void
+                    m.http_code = code
+                end function
+                SetBodyDataString: function(data as string) as void
+                    m.body = data
+                end function
+                ContentType: function(mimeType as string) as void
+                    m.contentType = mimeType
+                end function
+            }
+            m.router.GenerateDashManifest({ request: { query: query }, response: response })
+            return response
+        end function
+
+        @it("builds an audio-only manifest when audioOnly=true is requested")
+        function _()
+            m.PushLoad("load1", {
+                videoId: "music1"
+                lengthSeconds: 200
+                isPostLiveDvr: false
+                storyboards: []
+                adaptiveFormats: [
+                    { itag: "137", type: `video/mp4; codecs="avc1.640028"`, url: "https://example/v", bitrate: "1000", init: "0-1", index: "2-3", width: 1920, height: 1080 }
+                    { itag: "140", type: `audio/mp4; codecs="mp4a.40.2"`, url: "https://example/a", bitrate: "1000", init: "0-1", index: "2-3", audioSampleRate: "44100" }
+                ]
+            })
+            response = m.GenerateManifest({ videoLoadId: "load1", audioOnly: "true" })
+            m.assertEqual(response.http_code, 200)
+            m.assertEqual(response.contentType, "application/dash+xml")
+            m.assertTrue(response.body.InStr("audio/mp4") > 0, response.body)
+            m.assertEqual(response.body.InStr("video/mp4"), -1)
+        end function
+
         @describe("DashRouter.RefreshLiveHead")
 
         ' A live load whose head was 2 at 2630 ms (a 0.63s first segment, then 2s: the
