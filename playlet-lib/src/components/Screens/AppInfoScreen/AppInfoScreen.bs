@@ -4,25 +4,25 @@ function Init()
     ' TODO:P2 Add tooltip to each field with description of what it means
     m.displayNames = [{
         key: "app_version"
-        displayText: "Playlet App Version"
+        displayText: "Musicoku App Version"
     }, {
         key: "lib_version"
-        displayText: "Playlet Library Version"
+        displayText: "Musicoku Library Version"
     }, {
         key: "lib_version_latest"
-        displayText: "Playlet Library Latest Version"
+        displayText: "Musicoku Library Latest Version"
     }, {
         key: "lib_url"
-        displayText: "Playlet Library URL"
+        displayText: "Musicoku Library URL"
     }, {
         key: "lib_url_type"
-        displayText: "Playlet Library URL Type"
+        displayText: "Musicoku Library URL Type"
     }, {
         key: "app_git_commit_hash"
-        displayText: "Playlet App Git Commit Hash"
+        displayText: "Musicoku App Git Commit Hash"
     }, {
         key: "lib_git_commit_hash"
-        displayText: "Playlet Library Git Commit Hash"
+        displayText: "Musicoku Library Git Commit Hash"
     }, {
         key: "id"
         displayText: "App ID"
