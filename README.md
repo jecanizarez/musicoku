@@ -4,6 +4,30 @@
 
 > Upstream Playlet documentation follows. Internal component names still use `Playlet*` for compatibility (see `docs/adr/0004-keep-internal-playlet-names.md`).
 
+## Musicoku MVP
+
+Musicoku keeps Playlet's layered Roku architecture and focuses the app on music:
+
+- **Catalog**: YouTube Music InnerTube (`WEB_REMIX`) search, albums, artists, playlists and home, with a regular YouTube InnerTube search fallback for region-restricted catalog responses.
+- **Playback**: audio-only local DASH manifests generated from the existing TV `/player` flow (including `TV_DOWNGRADED`, STS/decipher and PoToken support), played through the native Roku `Video` node with `audioOnly` queue items.
+- **UI**: music Search, music Home with local library fallbacks, and Album/Playlist/Artist collection screens.
+- **Local library**: recently played and favorites stored in the Roku Registry; no account is required for the MVP.
+- **Companion**: **Musicoku Remote** SPA served by the Roku web server on port `8888` (music search, play/enqueue, remote controls, basic settings and PoToken minting).
+- **Ad-free by design**: same architecture as Playlet; SponsorBlock is disabled by default for music.
+
+### Development commands
+
+```bash
+npm install
+npm run build:dev
+npm run test:build
+npm run lint
+npm run format
+```
+
+Architecture decisions live in [`docs/adr/`](docs/adr/) and the music contracts in [`docs/architecture/music-contracts.md`](docs/architecture/music-contracts.md). For device testing copy `.env.example` to `.env` and fill in `ROKU_DEV_TARGET` and `ROKU_DEVPASSWORD`.
+
+
 <!-- markdownlint-disable MD033 MD041 -->
 <p align="center">
   <img src="docs/banner.png" style="display:block;text-align:center" alt="Playlet Logo" width="800"/>
