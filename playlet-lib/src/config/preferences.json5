@@ -49,7 +49,7 @@
         defaultValue: "playlet",
         options: [
           {
-            displayText: "Playlet (local)",
+            displayText: "Musicoku (local)",
             value: "playlet",
           },
           {
@@ -313,7 +313,7 @@
     description: "Developer preferences",
     children: [
       {
-        displayText: "Playlet Library version",
+        displayText: "Musicoku Library version",
         key: "dev.playlet_lib_version",
         description: "The version of Playlet Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.",
         visibility: "web",

@@ -105,8 +105,8 @@
         <translation>Escanea el código QR</translation>
     </message>
     <message>
-        <source>Do you want to exit Playlet?</source>
-        <translation>Quieres salir de Playlet?</translation>
+        <source>Do you want to exit Musicoku?</source>
+        <translation>Quieres salir de Musicoku?</translation>
     </message>
     <message>
         <source>Latest</source>
@@ -161,8 +161,8 @@
         <translation>Para agregar favoritos, escoge un video, playlist o canal, y agrégalo a tus favoritos.</translation>
     </message>
     <message>
-        <source>Thank you for using Playlet.</source>
-        <translation>Gracias por usar Playlet.</translation>
+        <source>Thank you for using Musicoku.</source>
+        <translation>Gracias por usar Musicoku.</translation>
     </message>
     <message>
         <source>Updated 1 minute ago</source>
@@ -229,8 +229,8 @@
         <translation>Borrar historial de búsqueda</translation>
     </message>
     <message>
-        <source>Clear search history from Playlet. This affects the search suggestions. This does not affect the watch history on Invidious.</source>
-        <translation>Borrar historial de búsqueda de Playlet. Esto solo afecta las sugerencias de búsqueda. Esto no afecta el historial de búsqueda en Invidious.</translation>
+        <source>Clear search history from Musicoku. This affects the search suggestions. This does not affect the watch history on Invidious.</source>
+        <translation>Borrar historial de búsqueda de Musicoku. Esto solo afecta las sugerencias de búsqueda. Esto no afecta el historial de búsqueda en Invidious.</translation>
     </message>
     <message>
         <source>Search history cleared.</source>
@@ -453,8 +453,8 @@
         <translation>Se estrena en ^n días</translation>
     </message>
     <message>
-        <source>Use Playlet Remote in the browser</source>
-        <translation>Usa Playlet de forma remota en el navegador</translation>
+        <source>Use Musicoku Remote in the browser</source>
+        <translation>Usa Musicoku de forma remota en el navegador</translation>
     </message>
     <message>
         <source>Link with TV code</source>
@@ -889,12 +889,12 @@
         <translation>URL válida</translation>
     </message>
     <message>
-        <source>Cast from the YouTube app to Playlet</source>
-        <translation>Transmite de la app de Youtube a Playlet</translation>
+        <source>Cast from the YouTube app to Musicoku</source>
+        <translation>Transmite de la app de Youtube a Musicoku</translation>
     </message>
     <message>
-        <source>Playlet Web App</source>
-        <translation>Aplicación Web Playlet</translation>
+        <source>Musicoku Web App</source>
+        <translation>Aplicación Web Musicoku</translation>
     </message>
     <message>
         <source>Tap the cast icon.</source>
@@ -925,8 +925,8 @@
         <translation>Solicitud cancelada.</translation>
     </message>
     <message>
-        <source>Playlet Library version changed. Playlet will now restart.</source>
-        <translation>Versión de Playlet Library cambiada. Playlet ahora se reiniciará.</translation>
+        <source>Musicoku Library version changed. Musicoku will now restart.</source>
+        <translation>Versión de Musicoku Library cambiada. Musicoku ahora se reiniciará.</translation>
     </message>
     <message>
         <source>Latest (default)</source>
@@ -1053,12 +1053,12 @@
         <translation>Preferencias de desarrollador</translation>
     </message>
     <message>
-        <source>Playlet Library version</source>
-        <translation>Versión de Playlet Library</translation>
+        <source>Musicoku Library version</source>
+        <translation>Versión de Musicoku Library</translation>
     </message>
     <message>
-        <source>The version of Playlet Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.</source>
-        <translation>La versión de Playlet Library a utilizar. Estas corresponden a versiones etiquetadas en Github. Las versiones que no tienen un archivo playlet-lib.zip están deshabilitadas.</translation>
+        <source>The version of Musicoku Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.</source>
+        <translation>La versión de Musicoku Library a utilizar. Estas corresponden a versiones etiquetadas en Github. Las versiones que no tienen un archivo playlet-lib.zip están deshabilitadas.</translation>
     </message>
     <message>
         <source>Failed to load video information for %1</source>
@@ -1081,12 +1081,12 @@
         <translation>Tienes algún comentario? Háznoslo saber %IssueStart%creando un &quot;issue&quot; en Github%IssueEnd% o al %EmailStart%enviarnos un email%EmailEnd%.</translation>
     </message>
     <message>
-        <source>Are you sure you want to change the Playlet Library version to %1?</source>
-        <translation>Estás seguro de que quieres cambiar la versión de Playlet Library a %1?</translation>
+        <source>Are you sure you want to change the Musicoku Library version to %1?</source>
+        <translation>Estás seguro de que quieres cambiar la versión de Musicoku Library a %1?</translation>
     </message>
     <message>
-        <source>This will restart Playlet.</source>
-        <translation>Esto reiniciará Playlet.</translation>
+        <source>This will restart Musicoku.</source>
+        <translation>Esto reiniciará Musicoku.</translation>
     </message>
     <message>
         <source>Queue on %1</source>
@@ -1165,8 +1165,8 @@
         <translation>Cursos</translation>
     </message>
     <message>
-        <source>Playlet built-in backend</source>
-        <translation>Backend de Playlet</translation>
+        <source>Musicoku built-in backend</source>
+        <translation>Backend de Musicoku</translation>
     </message>
     <message>
         <source>Filler</source>
@@ -1239,6 +1239,42 @@
     <message>
         <source>Rewind live TV</source>
         <translation>Retroceder TV en vivo</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Canciones</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Álbumes</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artistas</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Escuchado recientemente</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Favoritos</translation>
+    </message>
+    <message>
+        <source>Search for music to start listening</source>
+        <translation>Busca música para empezar a escuchar</translation>
+    </message>
+    <message>
+        <source>Failed to load music</source>
+        <translation>No se pudo cargar la música</translation>
+    </message>
+    <message>
+        <source>Open Album</source>
+        <translation>Abrir álbum</translation>
+    </message>
+    <message>
+        <source>Open Artist</source>
+        <translation>Abrir artista</translation>
     </message>
 </context>
 </TS>

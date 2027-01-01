@@ -149,8 +149,8 @@
         <translation>Por favor, ten en cuenta que una cuenta de Invidious es diferente de una cuenta de YouTube.</translation>
     </message>
     <message>
-        <source>Do you want to exit Playlet?</source>
-        <translation>¿Quieres salir de Playlet?</translation>
+        <source>Do you want to exit Musicoku?</source>
+        <translation>¿Quieres salir de Musicoku?</translation>
     </message>
     <message>
         <source>Sort %1 by</source>
@@ -537,8 +537,8 @@
         <translation>No hay Marcadores</translation>
     </message>
     <message>
-        <source>This will restart Playlet.</source>
-        <translation>Esto reiniciará Playlet.</translation>
+        <source>This will restart Musicoku.</source>
+        <translation>Esto reiniciará Musicoku.</translation>
     </message>
     <message>
         <source>Open Playlist</source>
@@ -609,8 +609,8 @@
         <translation>Añadir a la cola</translation>
     </message>
     <message>
-        <source>Thank you for using Playlet.</source>
-        <translation>Gracias por usar Playlet.</translation>
+        <source>Thank you for using Musicoku.</source>
+        <translation>Gracias por usar Musicoku.</translation>
     </message>
     <message>
         <source>Latest (default)</source>
@@ -841,12 +841,12 @@
         <translation>No se pudo obtener la dirección IP: ¿estás conectado a internet?</translation>
     </message>
     <message>
-        <source>Playlet Web App</source>
-        <translation>Aplicación web de Playlet</translation>
+        <source>Musicoku Web App</source>
+        <translation>Aplicación web de Musicoku</translation>
     </message>
     <message>
-        <source>Use Playlet Remote in the browser</source>
-        <translation>Utiliza el control remoto de Playlet en el navegador</translation>
+        <source>Use Musicoku Remote in the browser</source>
+        <translation>Utiliza el control remoto de Musicoku en el navegador</translation>
     </message>
     <message>
         <source>Link with Wi-Fi</source>
@@ -945,8 +945,8 @@
         <translation>Hace 1 año</translation>
     </message>
     <message>
-        <source>Cast from the YouTube app to Playlet</source>
-        <translation>Transmitir desde la aplicación YouTube a Playlet</translation>
+        <source>Cast from the YouTube app to Musicoku</source>
+        <translation>Transmitir desde la aplicación YouTube a Musicoku</translation>
     </message>
     <message>
         <source>Tap the cast icon and select %1</source>
@@ -1013,8 +1013,8 @@
         <translation>Mostrar notificaciones cuando se salte una sección</translation>
     </message>
     <message>
-        <source>Clear search history from Playlet. This affects the search suggestions. This does not affect the watch history on Invidious.</source>
-        <translation>Borrar el historial de búsqueda de Playlet. Esto afectará a las sugerencias. Esto no afectará al historial de reproducción de Invidious.</translation>
+        <source>Clear search history from Musicoku. This affects the search suggestions. This does not affect the watch history on Invidious.</source>
+        <translation>Borrar el historial de búsqueda de Musicoku. Esto afectará a las sugerencias. Esto no afectará al historial de reproducción de Invidious.</translation>
     </message>
     <message>
         <source>Error closing video</source>
@@ -1181,12 +1181,12 @@
         <translation>Otras configuraciones</translation>
     </message>
     <message>
-        <source>Playlet Library version</source>
-        <translation>Versión de la biblioteca Playlet</translation>
+        <source>Musicoku Library version</source>
+        <translation>Versión de la biblioteca Musicoku</translation>
     </message>
     <message>
-        <source>The version of Playlet Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.</source>
-        <translation>La versión de Playlet Lib que se utilizará. Estas corresponden a las versiones etiquetadas en Github. Las versiones que no tienen un archivo playlet-lib.zip están deshabilitadas.</translation>
+        <source>The version of Musicoku Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.</source>
+        <translation>La versión de Musicoku Lib que se utilizará. Estas corresponden a las versiones etiquetadas en Github. Las versiones que no tienen un archivo playlet-lib.zip están deshabilitadas.</translation>
     </message>
     <message>
         <source>Interaction Reminder (Subscribe)</source>
@@ -1197,16 +1197,16 @@
         <translation>Recordatorio de interacción</translation>
     </message>
     <message>
-        <source>Are you sure you want to change the Playlet Library version to %1?</source>
-        <translation>¿Estás seguro de que deseas cambiar la versión de la biblioteca Playlet a %1?</translation>
+        <source>Are you sure you want to change the Musicoku Library version to %1?</source>
+        <translation>¿Estás seguro de que deseas cambiar la versión de la biblioteca Musicoku a %1?</translation>
     </message>
     <message>
         <source>Filler</source>
         <translation>Relleno</translation>
     </message>
     <message>
-        <source>Playlet Library version changed. Playlet will now restart.</source>
-        <translation>Se modificó la versión de la biblioteca Playlet. Playlet ahora se reiniciará.</translation>
+        <source>Musicoku Library version changed. Musicoku will now restart.</source>
+        <translation>Se modificó la versión de la biblioteca Musicoku. Musicoku ahora se reiniciará.</translation>
     </message>
     <message>
         <source>Features</source>
@@ -1273,12 +1273,12 @@
         <translation>Descargo de responsabilidad</translation>
     </message>
     <message>
-        <source>Playlet is a third-party app and is not affiliated with, endorsed by, or sponsored by YouTube or Google. All trademarks and registered trademarks mentioned are the property of their respective owners and are used only for identification purposes.</source>
-        <translation>Playlet es una aplicación de terceros y no está afiliada, respaldada ni patrocinada por YouTube ni Google. Todas las marcas comerciales y marcas registradas mencionadas son propiedad de sus respectivos dueños y se utilizan únicamente con fines de identificación.</translation>
+        <source>Musicoku is a third-party app and is not affiliated with, endorsed by, or sponsored by YouTube or Google. All trademarks and registered trademarks mentioned are the property of their respective owners and are used only for identification purposes.</source>
+        <translation>Musicoku es una aplicación de terceros y no está afiliada, respaldada ni patrocinada por YouTube ni Google. Todas las marcas comerciales y marcas registradas mencionadas son propiedad de sus respectivos dueños y se utilizan únicamente con fines de identificación.</translation>
     </message>
     <message>
-        <source>By using Playlet and signing in with your YouTube account, you acknowledge that you do so at your own risk. The developers of Playlet are not liable for any harm, including but not limited to data loss, account suspension or ban, hacking, or loss of content.</source>
-        <translation>Al usar Playlet e iniciar sesión con tu cuenta de YouTube, aceptas hacerlo bajo tu propia responsabilidad. Los desarrolladores de Playlet no se hacen responsables de ningún daño, incluyendo, entre otros, la pérdida de datos, la suspensión o el bloqueo de la cuenta, el pirateo informático o la pérdida de contenido.</translation>
+        <source>By using Musicoku and signing in with your YouTube account, you acknowledge that you do so at your own risk. The developers of Musicoku are not liable for any harm, including but not limited to data loss, account suspension or ban, hacking, or loss of content.</source>
+        <translation>Al usar Musicoku e iniciar sesión con tu cuenta de YouTube, aceptas hacerlo bajo tu propia responsabilidad. Los desarrolladores de Musicoku no se hacen responsables de ningún daño, incluyendo, entre otros, la pérdida de datos, la suspensión o el bloqueo de la cuenta, el pirateo informático o la pérdida de contenido.</translation>
     </message>
     <message>
         <source>Use responsibly, especially if your YouTube account is tied to business or monetization.</source>
@@ -1337,8 +1337,8 @@
         <translation>Desactivar videos shorts.</translation>
     </message>
     <message>
-        <source>Playlet built-in backend</source>
-        <translation>Servidor integrado de Playlet</translation>
+        <source>Musicoku built-in backend</source>
+        <translation>Servidor integrado de Musicoku</translation>
     </message>
     <message>
         <source>Categories</source>
@@ -1393,16 +1393,16 @@
         <translation>Habilitar diagnósticos</translation>
     </message>
     <message>
-        <source>Help improve Playlet by enabling diagnostics. This will send anonymous diagnotics data to the developer.</source>
-        <translation>Ayuda a mejorar Playlet activando las herramientas de diagnóstico. Esto enviará datos de diagnóstico anónimos al desarrollador.</translation>
+        <source>Help improve Musicoku by enabling diagnostics. This will send anonymous diagnotics data to the developer.</source>
+        <translation>Ayuda a mejorar Musicoku activando las herramientas de diagnóstico. Esto enviará datos de diagnóstico anónimos al desarrollador.</translation>
     </message>
     <message>
         <source>Backend changed</source>
         <translation>Backend cambiado</translation>
     </message>
     <message>
-        <source>Backend changed to Playlet, because no Invidious instance is set.</source>
-        <translation type="unfinished">Backend cambiado a Playlet, porque no hay ninguna instancia de Invidious colocada.</translation>
+        <source>Backend changed to Musicoku, because no Invidious instance is set.</source>
+        <translation type="unfinished">Backend cambiado a Musicoku, porque no hay ninguna instancia de Invidious colocada.</translation>
     </message>
     <message>
         <source>Songs</source>

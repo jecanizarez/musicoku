@@ -165,8 +165,8 @@
         <translation>Por favor, note que uma conta Invidious é diferente de uma conta do YouTube.</translation>
     </message>
     <message>
-        <source>Do you want to exit Playlet?</source>
-        <translation>Você quer sair do Playlet?</translation>
+        <source>Do you want to exit Musicoku?</source>
+        <translation>Você quer sair do Musicoku?</translation>
     </message>
     <message>
         <source>Sort %1 by</source>
@@ -485,8 +485,8 @@
         <translation>Acesso exclusivo</translation>
     </message>
     <message>
-        <source>This will restart Playlet.</source>
-        <translation>Isso vai reiniciar o Playlet.</translation>
+        <source>This will restart Musicoku.</source>
+        <translation>Isso vai reiniciar o Musicoku.</translation>
     </message>
     <message>
         <source>Test</source>
@@ -617,8 +617,8 @@
         <translation>Por favor, note que marcadores é um recurso experimental.</translation>
     </message>
     <message>
-        <source>Playlet Web App</source>
-        <translation>Playlet Web App</translation>
+        <source>Musicoku Web App</source>
+        <translation>Musicoku Web App</translation>
     </message>
     <message>
         <source>Failed to generate manual pairing code</source>
@@ -657,8 +657,8 @@
         <translation>Ativar o histórico de pesquisa</translation>
     </message>
     <message>
-        <source>Clear search history from Playlet. This affects the search suggestions. This does not affect the watch history on Invidious.</source>
-        <translation>Limpar histórico de pesquisa da Playlet. Isso afeta as sugestões de pesquisa. Isso não afeta o histórico de assistido no Invidious.</translation>
+        <source>Clear search history from Musicoku. This affects the search suggestions. This does not affect the watch history on Invidious.</source>
+        <translation>Limpar histórico de pesquisa da Musicoku. Isso afeta as sugestões de pesquisa. Isso não afeta o histórico de assistido no Invidious.</translation>
     </message>
     <message>
         <source>Search history cleared.</source>
@@ -681,8 +681,8 @@
         <translation>Mostrar uma notificação quando um vídeo é adicionado à fila</translation>
     </message>
     <message>
-        <source>The version of Playlet Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.</source>
-        <translation>A versão do Playlet Lib para usar. Estes correspondem a lançamentos marcados no Github. As versões que não têm um arquivo playlet-lib.zip estão desativadas.</translation>
+        <source>The version of Musicoku Lib to use. These correspond to tagged releases on Github. Releases that do not have a playlet-lib.zip file are disabled.</source>
+        <translation>A versão do Musicoku Lib para usar. Estes correspondem a lançamentos marcados no Github. As versões que não têm um arquivo playlet-lib.zip estão desativadas.</translation>
     </message>
     <message>
         <source>Interaction Reminder (Subscribe)</source>
@@ -829,8 +829,8 @@
         <translation>Para adicionar favoritos, selecione um vídeo, lista de reprodução ou canal e adicione como marcador.</translation>
     </message>
     <message>
-        <source>Thank you for using Playlet.</source>
-        <translation>Obrigado por usar o Playlet.</translation>
+        <source>Thank you for using Musicoku.</source>
+        <translation>Obrigado por usar o Musicoku.</translation>
     </message>
     <message>
         <source>You have feedback? Let us know by %IssueStart%creating an issue on Github%IssueEnd% or by %EmailStart%sending an email%EmailEnd%.</source>
@@ -845,12 +845,12 @@
         <translation>Aplicar</translation>
     </message>
     <message>
-        <source>Are you sure you want to change the Playlet Library version to %1?</source>
-        <translation>Você tem certeza de que deseja alterar a versão da blibioteca Playlet para %1?</translation>
+        <source>Are you sure you want to change the Musicoku Library version to %1?</source>
+        <translation>Você tem certeza de que deseja alterar a versão da blibioteca Musicoku para %1?</translation>
     </message>
     <message>
-        <source>Playlet Library version changed. Playlet will now restart.</source>
-        <translation>A versão da blibioteca Playlet foi alterada. O Playlet agora será reiniciado.</translation>
+        <source>Musicoku Library version changed. Musicoku will now restart.</source>
+        <translation>A versão da blibioteca Musicoku foi alterada. O Musicoku agora será reiniciado.</translation>
     </message>
     <message>
         <source>Error with login, please refresh the page.</source>
@@ -1145,12 +1145,12 @@
         <translation>Para adicionar marcadores, segure &quot;OK&quot; em um vídeo, lista de reprodução ou canal.</translation>
     </message>
     <message>
-        <source>Use Playlet Remote in the browser</source>
-        <translation>Use Playlet Remote no navegador</translation>
+        <source>Use Musicoku Remote in the browser</source>
+        <translation>Use Musicoku Remote no navegador</translation>
     </message>
     <message>
-        <source>Cast from the YouTube app to Playlet</source>
-        <translation>Transmitir do aplicativo do YouTube para Playlet</translation>
+        <source>Cast from the YouTube app to Musicoku</source>
+        <translation>Transmitir do aplicativo do YouTube para Musicoku</translation>
     </message>
     <message>
         <source>Wired connection</source>
@@ -1205,8 +1205,8 @@
         <translation>Notificações de filas</translation>
     </message>
     <message>
-        <source>Playlet Library version</source>
-        <translation>Versão da blibioteca do Playlet</translation>
+        <source>Musicoku Library version</source>
+        <translation>Versão da blibioteca do Musicoku</translation>
     </message>
     <message>
         <source>Refresh Bookmarks</source>
@@ -1225,7 +1225,7 @@
         <translation>Cursos</translation>
     </message>
     <message>
-        <source>Playlet built-in backend</source>
+        <source>Musicoku built-in backend</source>
         <translation>Back-end integrado do playlet</translation>
     </message>
     <message>
@@ -1239,6 +1239,42 @@
     <message>
         <source>Rewind live TV</source>
         <translation>Retroceder TV ao vivo</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Songs</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Albums</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artists</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Recently played</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Favorites</translation>
+    </message>
+    <message>
+        <source>Search for music to start listening</source>
+        <translation>Search for music to start listening</translation>
+    </message>
+    <message>
+        <source>Failed to load music</source>
+        <translation>Failed to load music</translation>
+    </message>
+    <message>
+        <source>Open Album</source>
+        <translation>Open Album</translation>
+    </message>
+    <message>
+        <source>Open Artist</source>
+        <translation>Open Artist</translation>
     </message>
 </context>
 </TS>
