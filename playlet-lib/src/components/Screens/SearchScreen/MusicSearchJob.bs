@@ -1,0 +1,92 @@
+import "pkg:/components/Music/MusicContentUtils.bs"
+import "pkg:/components/Services/MusicCatalog/MusicCatalogService.bs"
+import "pkg:/source/utils/Locale.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/Types.bs"
+
+@job("MusicSearchJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    q = ValidString(input.q)
+    rowList = input.rowList
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    result = invalid
+    try
+        result = MusicCatalogService.Search(q, {})
+    catch error
+        JobError(error)
+        return
+    end try
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    if not IsAssociativeArray(result)
+        rowList.content = invalid
+        JobSuccessData({
+            q: q
+            hasResults: false
+        })
+        return
+    end if
+
+    if result.error <> invalid and ValidString(result.error) <> ""
+        LogWarn("Music search error:", result.error)
+    end if
+
+    tracks = result.tracks
+    if not IsArray(tracks)
+        tracks = []
+    end if
+    albums = result.albums
+    if not IsArray(albums)
+        albums = []
+    end if
+    artists = result.artists
+    if not IsArray(artists)
+        artists = []
+    end if
+    playlists = result.playlists
+    if not IsArray(playlists)
+        playlists = []
+    end if
+
+    shelves = [
+        {
+            title: Tr(Locale.Music.Songs)
+            items: tracks
+        }
+        {
+            title: Tr(Locale.Music.Albums)
+            items: albums
+        }
+        {
+            title: Tr(Locale.Music.Artists)
+            items: artists
+        }
+        {
+            title: Tr(Locale.Feed.Playlists)
+            items: playlists
+        }
+    ]
+
+    content = MusicContentUtils.BuildContentFromShelves(shelves)
+    hasResults = content.getChildCount() > 0
+    if hasResults
+        rowList.content = content
+    else
+        rowList.content = invalid
+    end if
+
+    JobSuccessData({
+        q: q
+        hasResults: hasResults
+    })
+end function

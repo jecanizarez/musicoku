@@ -10,14 +10,6 @@
     </interface>
     <children>
         <Group id="container">
-            <ButtonEx
-                id="filtersButton"
-                translation="[155,64]"
-                iconUri="pkg:/images/icons/filters.png"
-                anchor="[0,0.5]"
-                padding="[30,30]"
-                text="Filters" />
-
             <SearchKeyboard
                 id="keyboard"
                 translation="[630,102]" />
