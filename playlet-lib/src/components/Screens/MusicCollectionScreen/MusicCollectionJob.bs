@@ -1,0 +1,163 @@
+import "pkg:/components/Music/MusicContentUtils.bs"
+import "pkg:/components/Services/MusicCatalog/MusicCatalogService.bs"
+import "pkg:/source/utils/Locale.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/Types.bs"
+
+@job("MusicCollectionJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    browseId = ValidString(input.browseId)
+    collectionType = ValidString(input.collectionType)
+    fallbackTitle = ValidString(input.title)
+    rowList = input.rowList
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    result = invalid
+    try
+        if collectionType = "artist"
+            result = MusicCatalogService.GetArtist(browseId, {})
+        else if collectionType = "playlist"
+            result = MusicCatalogService.GetPlaylist(browseId, {})
+        else
+            result = MusicCatalogService.GetAlbum(browseId, {})
+        end if
+    catch error
+        JobError(error)
+        return
+    end try
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    if not IsAssociativeArray(result)
+        JobError("Failed to load music collection")
+        return
+    end if
+
+    if result.error <> invalid and ValidString(result.error) <> ""
+        JobError(ValidString(result.error))
+        return
+    end if
+
+    header = BuildHeader(result, collectionType, fallbackTitle)
+    rows = BuildRows(result, collectionType)
+    content = MusicContentUtils.BuildContentFromShelves(rows)
+    if content.getChildCount() = 0
+        shelves = GetArrayField(result, ["shelves"])
+        if shelves.Count() > 0
+            content = MusicContentUtils.BuildContentFromShelves(shelves)
+        end if
+    end if
+
+    hasContent = content.getChildCount() > 0
+    if hasContent
+        rowList.content = content
+    else
+        rowList.content = invalid
+    end if
+
+    JobSuccessData({
+        title: header.title
+        subtitle: header.subtitle
+        thumbnail: header.thumbnail
+        hasContent: hasContent
+    })
+end function
+
+function BuildHeader(result as object, collectionType as string, fallbackTitle as string) as object
+    title = fallbackTitle
+    subtitle = ""
+    thumbnail = ""
+
+    if collectionType = "album"
+        album = result.album
+        if IsAssociativeArray(album)
+            if ValidString(album.title) <> ""
+                title = ValidString(album.title)
+            end if
+            subtitle = MusicContentUtils.JoinNonEmpty([album.artist, album.year])
+            thumbnail = ValidString(album.thumbnail)
+        end if
+    else if collectionType = "playlist"
+        playlist = result.playlist
+        if IsAssociativeArray(playlist)
+            if ValidString(playlist.title) <> ""
+                title = ValidString(playlist.title)
+            end if
+            subtitle = ValidString(playlist.author)
+            thumbnail = ValidString(playlist.thumbnail)
+        end if
+    else if collectionType = "artist"
+        artist = result.artist
+        if IsAssociativeArray(artist)
+            if ValidString(artist.title) <> "" and title = ""
+                title = ValidString(artist.title)
+            end if
+            subtitle = ValidString(artist.subtitle)
+            thumbnail = ValidString(artist.thumbnail)
+        end if
+    end if
+
+    if title = "" and ValidString(result.title) <> ""
+        title = ValidString(result.title)
+    end if
+    if thumbnail = "" and ValidString(result.thumbnail) <> ""
+        thumbnail = ValidString(result.thumbnail)
+    end if
+
+    return {
+        title: title
+        subtitle: subtitle
+        thumbnail: thumbnail
+    }
+end function
+
+function BuildRows(result as object, collectionType as string) as object
+    rows = []
+
+    if collectionType = "album" or collectionType = "playlist"
+        tracks = GetArrayField(result, ["tracks", "items", "songs"])
+        if tracks.Count() > 0
+            rows.push({
+                title: Tr(Locale.Music.Songs)
+                items: tracks
+            })
+        end if
+    else if collectionType = "artist"
+        tracks = GetArrayField(result, ["tracks", "topTracks", "songs"])
+        if tracks.Count() > 0
+            rows.push({
+                title: Tr(Locale.Music.Songs)
+                items: tracks
+            })
+        end if
+        albums = GetArrayField(result, ["albums"])
+        if albums.Count() > 0
+            rows.push({
+                title: Tr(Locale.Music.Albums)
+                items: albums
+            })
+        end if
+    end if
+
+    return rows
+end function
+
+function GetArrayField(obj as object, fieldNames as object) as object
+    if not IsAssociativeArray(obj)
+        return []
+    end if
+    for each fieldName in fieldNames
+        if obj.DoesExist(fieldName) and IsArray(obj[fieldName])
+            return obj[fieldName]
+        end if
+    end for
+    return []
+end function

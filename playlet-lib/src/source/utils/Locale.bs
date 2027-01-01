@@ -53,6 +53,17 @@ namespace Locale
     end enum
 
     @locale
+    enum Music
+        Songs = "Songs"
+        Albums = "Albums"
+        Artists = "Artists"
+        RecentlyPlayed = "Recently played"
+        Favorites = "Favorites"
+        HomeEmptyHint = "Search for music to start listening"
+        LoadError = "Failed to load music"
+    end enum
+
+    @locale
     enum Dialogs
         LoginToInvidious = "Login to Invidious"
         IpAddressNotAvailable = "IP address not available"
@@ -417,6 +428,8 @@ namespace Locale
         OpenPlaylist = "Open Playlist"
         OpenPlaylistChannel = "Open Playlist Channel"
         OpenVideoChannel = "Open Video Channel"
+        OpenAlbum = "Open Album"
+        OpenArtist = "Open Artist"
         RefreshHome = "Refresh Home"
         RefreshBookmarks = "Refresh Bookmarks"
         RemoveFromBookmarks = "Remove from %1 bookmarks"

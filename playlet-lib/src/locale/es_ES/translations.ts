@@ -1404,5 +1404,41 @@
         <source>Backend changed to Playlet, because no Invidious instance is set.</source>
         <translation type="unfinished">Backend cambiado a Playlet, porque no hay ninguna instancia de Invidious colocada.</translation>
     </message>
+    <message>
+        <source>Songs</source>
+        <translation>Canciones</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Álbumes</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artistas</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Escuchado recientemente</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Favoritos</translation>
+    </message>
+    <message>
+        <source>Search for music to start listening</source>
+        <translation>Busca música para empezar a escuchar</translation>
+    </message>
+    <message>
+        <source>Failed to load music</source>
+        <translation>No se pudo cargar la música</translation>
+    </message>
+    <message>
+        <source>Open Album</source>
+        <translation>Abrir álbum</translation>
+    </message>
+    <message>
+        <source>Open Artist</source>
+        <translation>Abrir artista</translation>
+    </message>
 </context>
 </TS>

@@ -5,6 +5,7 @@
         <field id="profilesService" type="node" bind="/ProfilesService" />
         <field id="videoQueue" type="node" bind="/VideoQueue" />
         <field id="bookmarksService" type="node" bind="/BookmarksService" />
+        <field id="preferences" type="node" bind="/Preferences" />
         <field id="jobQueue" type="node" bind="/JobQueue" />
         <field id="screen" type="node" />
         <field id="feeds" type="array" onChange="OnFeedsChange" />
@@ -20,6 +21,8 @@
         <function name="OpenChannel" />
         <function name="OpenVideoChannel" />
         <function name="OpenPlaylistChannel" />
+        <function name="OpenMusicCollection" />
+        <function name="OpenMusicArtist" />
         <function name="Refresh" />
     </interface>
 </component>

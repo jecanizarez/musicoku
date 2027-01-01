@@ -3,14 +3,12 @@ import "pkg:/components/JobSystem/Jobs.bs"
 import "pkg:/components/JobSystem/JobSystem.bs"
 import "pkg:/components/Navigation/Navigation.bs"
 import "pkg:/components/Services/SearchHistory/SearchHistoryUtils.bs"
-import "pkg:/source/utils/CryptoUtils.bs"
-import "pkg:/source/utils/ErrorUtils.bs"
+import "pkg:/source/utils/ArrayUtils.bs"
 import "pkg:/source/utils/FocusManagement.bs"
 import "pkg:/source/utils/LoadingScreen.bs"
 import "pkg:/source/utils/Locale.bs"
-import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
-import "pkg:/source/utils/UrlUtils.bs"
+import "pkg:/source/utils/Types.bs"
 
 function Init()
     m.top.focusable = true
@@ -20,60 +18,40 @@ function Init()
     m.scrollAnimation = m.top.FindNode("scrollAnimation")
     m.scrollAnimationInterpolator = m.top.FindNode("scrollAnimationInterpolator")
     m.suggestions = m.top.FindNode("suggestions")
-    m.filtersButton = m.top.FindNode("filtersButton")
 
     m.rowList.screen = m.top
 
     textEditBox = m.keyboard.textEditBox
     textEditBox.voiceEntryType = "generic"
     textEditBox.voiceEnabled = true
-
-    m.top.filters = {
-        date: ""
-        type: ""
-        duration: ""
-        features: []
-        sort: ""
-    }
-
-    m.top.ObserveField("filters", FuncName(OnFiltersChange))
 end function
 
 function OnNodeReady()
-    m.rowlist@.BindNode()
+    m.rowList@.BindNode()
     m.keyboard@.BindNode()
     m.keyboard.ObserveField("text", FuncName(OnTextChange))
     m.suggestions.ObserveField("buttonFocused", FuncName(OnSearchButtonFocused))
     m.suggestions.ObserveField("buttonSelected", FuncName(OnSearchButtonSelected))
-    m.filtersButton.ObserveField("buttonSelected", FuncName(OnFiltersButtonSelected))
 
     m.top.ObserveField("visible", FuncName(OnVisibilityChange))
-    m.rowlist.ObserveFieldScoped("onError", FuncName(OnSearchError))
 
     SetNavigation(invalid, RemoteKeys.Back, m.navBar, function()
         ScrollUp()
     end function)
     SetNavigation(m.suggestions, RemoteKeys.Right, m.keyboard)
-    SetNavigation(m.filtersButton, RemoteKeys.Right, m.keyboard)
-    SetNavigation(m.keyboard, RemoteKeys.Left, m.suggestions)
     SetNavigation(m.suggestions, RemoteKeys.Left, m.navBar)
-    SetNavigation(m.filtersButton, RemoteKeys.Left, m.navBar)
-    SetNavigation(m.keyboard, RemoteKeys.Left, m.navBar)
+    SetNavigation(m.suggestions, RemoteKeys.Down, m.rowList, function()
+        ScrollDown()
+    end function)
+    SetNavigation(m.suggestions, RemoteKeys.Up, m.navBar)
+    SetNavigation(m.keyboard, RemoteKeys.Left, m.suggestions)
+    SetNavigation(m.keyboard, RemoteKeys.Down, m.rowList, function()
+        ScrollDown()
+    end function)
+    SetNavigation(m.keyboard, RemoteKeys.Up, m.navBar)
     SetNavigation(m.rowList, RemoteKeys.Left, m.navBar, function()
         ScrollUp()
     end function)
-    SetNavigation(m.filtersButton, RemoteKeys.Down, m.suggestions)
-    SetNavigation(m.filtersButton, RemoteKeys.Down, m.keyboard)
-
-    SetNavigation(invalid, RemoteKeys.Down, m.rowList, function()
-        ScrollDown()
-    end function)
-    SetNavigation(m.rowList, RemoteKeys.Up, m.suggestions, function()
-        ScrollUp()
-    end function)
-
-    SetNavigation(m.suggestions, RemoteKeys.Up, m.filtersButton)
-    SetNavigation(m.keyboard, RemoteKeys.Up, m.filtersButton)
 
     m.currentNavigtionNode = m.suggestions
     ' Trigger suggestions
@@ -85,7 +63,7 @@ function OnFocusChange() as void
         return
     end if
 
-    if m.currentNavigtionNode.isSameNode(m.suggestions) and not m.suggestions.focusable
+    if m.currentNavigtionNode = invalid or (m.currentNavigtionNode.isSameNode(m.suggestions) and not m.suggestions.focusable)
         m.currentNavigtionNode = m.keyboard
     end if
     NodeSetFocus(m.currentNavigtionNode, true)
@@ -105,7 +83,6 @@ function OnTextChange() as void
 
     input = {
         "q": m.keyboard.text
-        "invidious": m.invidious
         "preferences": m.preferences
         "searchScreen": m.top
     }
@@ -151,13 +128,6 @@ function OnSearchSuggestions(event as object) as void
     m.suggestions.focusable = m.suggestions.buttons.Count() > 0
 end function
 
-function OnFiltersButtonSelected()
-    searchFilters = CreateObject("roSGNode", "SearchFilters")
-    m.appController@.PushScreen(searchFilters)
-    searchFilters.searchScreen = m.top
-    searchFilters@.BindNode()
-end function
-
 function OnSearchButtonSelected()
     selected = m.suggestions.buttonSelected
     text = m.suggestions.buttons[selected]
@@ -184,69 +154,56 @@ function OnSearchButtonFocused() as void
     m.keyboard.text = text
 end function
 
-function OnFiltersChange()
-    filterCount = 0
-    filters = m.top.filters
-    for each filter in filters
-        value = filters[filter]
-        if IsString(value) and value.len() > 0
-            filterCount++
-        else if IsArray(value) and value.Count() > 0
-            filterCount += value.Count()
-        end if
-    end for
-    if filterCount > 0
-        m.filtersButton.text = `${Tr(Locale.Buttons.Filters)} (${filterCount})`
-    else
-        m.filtersButton.text = Tr(Locale.Buttons.Filters)
+function Search(text as string) as void
+    if m.musicSearchJob <> invalid
+        m.musicSearchJob.cancel = true
+        m.musicSearchJob = invalid
     end if
-end function
 
-function Search(text as string)
-    m.rowlist.UnobserveFieldScoped("someContentReady")
-    m.rowlist.ObserveFieldScoped("someContentReady", FuncName(OnSearchContentReady))
+    m.rowlist.feeds = invalid
+    m.rowlist.content = invalid
+    m.rowlist.focusable = false
     ShowLoadingScreen()
 
-    feedSource = {
-        "id": `inv_search_${CryptoUtils.GetMd5(text)}`
-        "title": `${Tr(Locale.NavBar.Search)} - ${text}`
-        "apiType": "Invidious"
-        "endpoint": "search"
-        "queryParams": {
-            "q": text
-        }
+    input = {
+        q: text
+        rowList: m.rowlist
+        preferences: m.preferences
     }
 
-    filters = m.top.filters
-    for each filter in filters
-        value = filters[filter]
-        if IsString(value) and value.len() > 0
-            feedSource.queryParams[filter] = value
-        else if IsArray(value) and value.Count() > 0
-            feedSource.queryParams[filter] = {
-                value: value
-                arrayType: UrlUtils.QueryParamArrayType.CommaSeparated
-            }
-        end if
-    end for
-
-    m.rowList.feeds = [{
-        "title": `${Tr(Locale.NavBar.Search)} - ${text}`
-        "feedSources": [feedSource]
-    }]
+    m.musicSearchJob = JobSystem.CreateCallback(OnMusicSearchJobDone)
+    JobSystem.QueueJob(m.jobQueue, Jobs.MusicSearchJob, input, m.musicSearchJob)
 end function
 
-function OnSearchContentReady() as void
-    m.rowlist.UnobserveFieldScoped("someContentReady")
+function OnMusicSearchJobDone(event as object) as void
+    JobSystem.UnobserveCallback(event.getRoSGNode())
+    m.musicSearchJob = invalid
 
-    if not m.rowlist.someContentReady
+    info = event.getInfo()
+    if info.cancel
+        return
+    end if
+
+    HideLoadingScreen()
+
+    if not info.success
+        DialogUtils.ShowDialogEx({
+            message: Tr(Locale.Music.LoadError) + `\n${ValidString(info.error)}`
+            title: Tr(Locale.Generic.Error)
+        })
+        m.rowlist.content = invalid
+        m.rowlist.focusable = false
+        return
+    end if
+
+    data = info.data
+    if not IsAssociativeArray(data) or data.hasResults <> true
         DialogUtils.ShowDialogEx({
             message: Tr(Locale.Dialogs.NoResultsFoundMessage)
             title: Tr(Locale.Dialogs.NoResultsFound)
         })
-        m.rowlist.feeds = invalid
+        m.rowlist.content = invalid
         m.rowlist.focusable = false
-        HideLoadingScreen()
         return
     end if
 
@@ -257,14 +214,6 @@ function OnSearchContentReady() as void
     ' content is set, the focus indicator will be "off". This is why we set the content again.
     m.rowlist.content = m.rowlist.content
     ScrollDown()
-    HideLoadingScreen()
-end function
-
-function OnSearchError()
-    ' Note: we don't display an error dialog, VideoRowListRowContentJob will do that.
-    m.rowlist.feeds = invalid
-    m.rowlist.focusable = false
-    HideLoadingScreen()
 end function
 
 function OnVisibilityChange()
@@ -275,10 +224,16 @@ function OnVisibilityChange()
     end if
 end function
 
-function ClearSearch()
+function ClearSearch() as void
+    if m.musicSearchJob <> invalid
+        m.musicSearchJob.cancel = true
+        m.musicSearchJob = invalid
+    end if
     m.keyboard.text = ""
     m.rowlist.feeds = invalid
+    m.rowlist.content = invalid
     m.rowlist.focusable = false
+    HideLoadingScreen()
     ScrollUp()
 end function
 
@@ -313,6 +268,33 @@ function ScrollDown() as void
 end function
 
 function OnKeyEvent(key as string, press as boolean) as boolean
+    if not press
+        return false
+    end if
+
+    if m.rowList.isInFocusChain()
+        if key = RemoteKeys.Up
+            if m.rowList.itemFocused <= 0
+                target = m.suggestions
+                if not target.focusable
+                    target = m.keyboard
+                end if
+                NodeSetFocus(m.rowList, false)
+                NodeSetFocus(target, true)
+                m.currentNavigtionNode = target
+                if target.isSameNode(m.suggestions)
+                    OnSearchButtonFocused()
+                end if
+                ScrollUp()
+                return true
+            end if
+            return false
+        end if
+        if key = RemoteKeys.Down
+            return false
+        end if
+    end if
+
     navigation = NavigationKeyHandler(key, press)
     if navigation.handled
         m.currentNavigtionNode = navigation.node

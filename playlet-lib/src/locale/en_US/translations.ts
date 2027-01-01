@@ -1404,5 +1404,41 @@
         <source>Select keyboard language</source>
         <translation>Select keyboard language</translation>
     </message>
+    <message>
+        <source>Songs</source>
+        <translation>Songs</translation>
+    </message>
+    <message>
+        <source>Albums</source>
+        <translation>Albums</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artists</translation>
+    </message>
+    <message>
+        <source>Recently played</source>
+        <translation>Recently played</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Favorites</translation>
+    </message>
+    <message>
+        <source>Search for music to start listening</source>
+        <translation>Search for music to start listening</translation>
+    </message>
+    <message>
+        <source>Failed to load music</source>
+        <translation>Failed to load music</translation>
+    </message>
+    <message>
+        <source>Open Album</source>
+        <translation>Open Album</translation>
+    </message>
+    <message>
+        <source>Open Artist</source>
+        <translation>Open Artist</translation>
+    </message>
 </context>
 </TS>

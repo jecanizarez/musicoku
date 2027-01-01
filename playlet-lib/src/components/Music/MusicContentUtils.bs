@@ -1,0 +1,313 @@
+import "pkg:/components/Services/MusicLibrary/MusicLibraryService.bs"
+import "pkg:/components/VideoFeed/FeedLoadState.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace MusicContentUtils
+
+    function GetMusicType(node as object) as string
+        if node = invalid
+            return ""
+        end if
+        if not node.hasField("musicType")
+            return ""
+        end if
+        return ValidString(node.musicType)
+    end function
+
+    function IsMusicTrack(node as object) as boolean
+        return GetMusicType(node) = "track"
+    end function
+
+    function IsMusicCollection(node as object) as boolean
+        musicType = GetMusicType(node)
+        return musicType = "album" or musicType = "playlist"
+    end function
+
+    function IsMusicArtist(node as object) as boolean
+        return GetMusicType(node) = "artist"
+    end function
+
+    function EnsureField(node as object, fieldName as string, fieldType as string) as void
+        if node = invalid
+            return
+        end if
+        if node.hasField(fieldName)
+            return
+        end if
+        node.addField(fieldName, fieldType, false)
+    end function
+
+    function JoinNonEmpty(parts as object, separator = " • " as string) as string
+        result = ""
+        if not IsArray(parts)
+            return result
+        end if
+        for each part in parts
+            text = ValidString(part)
+            if text = ""
+                continue for
+            end if
+            if result <> ""
+                result += separator
+            end if
+            result += text
+        end for
+        return result
+    end function
+
+    function TrackToContentNode(track as object) as object
+        if not IsAssociativeArray(track)
+            return invalid
+        end if
+
+        node = CreateObject("roSGNode", "VideoContentNode")
+        EnsureField(node, "audioOnly", "boolean")
+        EnsureField(node, "musicType", "string")
+        EnsureField(node, "artist", "string")
+        EnsureField(node, "album", "string")
+
+        node.type = "video"
+        node.videoId = ValidString(track.videoId)
+        node.title = ValidString(track.title)
+
+        artist = ValidString(track.artist)
+        album = ValidString(track.album)
+        node._author = artist
+        node.artist = artist
+        node.album = album
+        node.lines = [artist, album]
+        node.thumbnail = ValidString(track.thumbnail)
+        node.lengthText = ValidString(track.durationText)
+        durationSeconds = ValidInt(track.durationSeconds)
+        if durationSeconds > 0
+            node.lengthSeconds = durationSeconds
+        end if
+        node.audioOnly = true
+        node.musicType = "track"
+
+        return node
+    end function
+
+    function AlbumToContentNode(album as object) as object
+        if not IsAssociativeArray(album)
+            return invalid
+        end if
+
+        node = CreateObject("roSGNode", "PlaylistContentNode")
+        EnsureField(node, "musicType", "string")
+        EnsureField(node, "browseId", "string")
+
+        browseId = ValidString(album.browseId)
+        node.type = "playlist"
+        node.browseId = browseId
+        node.playlistId = browseId
+        node.title = ValidString(album.title)
+
+        artist = ValidString(album.artist)
+        year = ValidString(album.year)
+        node._author = JoinNonEmpty([artist, year])
+        node.lines = [artist, year]
+        node.thumbnail = ValidString(album.thumbnail)
+        node.thumbnailBackground = ValidString(album.thumbnail)
+        node.videoCount = ValidInt(album.itemCount)
+        node.videoCountText = year
+        node.musicType = "album"
+
+        return node
+    end function
+
+    function PlaylistToContentNode(playlist as object) as object
+        if not IsAssociativeArray(playlist)
+            return invalid
+        end if
+
+        node = CreateObject("roSGNode", "PlaylistContentNode")
+        EnsureField(node, "musicType", "string")
+        EnsureField(node, "browseId", "string")
+
+        browseId = ValidString(playlist.browseId)
+        node.type = "playlist"
+        node.browseId = browseId
+        playlistId = ValidString(playlist.playlistId)
+        if playlistId = ""
+            playlistId = browseId
+        end if
+        node.playlistId = playlistId
+        node.title = ValidString(playlist.title)
+
+        author = ValidString(playlist.author)
+        node._author = author
+        node.lines = [author, ""]
+        node.thumbnail = ValidString(playlist.thumbnail)
+        node.thumbnailBackground = ValidString(playlist.thumbnail)
+        itemCount = ValidInt(playlist.itemCount)
+        node.videoCount = itemCount
+        if itemCount > 0
+            node.videoCountText = itemCount.toStr()
+        end if
+        node.musicType = "playlist"
+
+        return node
+    end function
+
+    function ArtistToContentNode(artist as object) as object
+        if not IsAssociativeArray(artist)
+            return invalid
+        end if
+
+        node = CreateObject("roSGNode", "ChannelContentNode")
+        EnsureField(node, "musicType", "string")
+        EnsureField(node, "browseId", "string")
+
+        browseId = ValidString(artist.browseId)
+        node.type = "channel"
+        node.browseId = browseId
+        node.authorId = browseId
+        node._author = ValidString(artist.title)
+        node.subCountText = ValidString(artist.subtitle)
+        node.thumbnail = ValidString(artist.thumbnail)
+        node.musicType = "artist"
+
+        return node
+    end function
+
+    function ShelfItemToContentNode(item as object) as object
+        if not IsAssociativeArray(item)
+            return invalid
+        end if
+
+        itemType = ValidString(item.type)
+        if itemType = ""
+            if ValidString(item.videoId) <> ""
+                itemType = "track"
+            else
+                browseId = ValidString(item.browseId)
+                if browseId.StartsWith("VL")
+                    itemType = "playlist"
+                else if browseId.StartsWith("MPREb_")
+                    itemType = "album"
+                else if browseId.StartsWith("UC")
+                    itemType = "artist"
+                end if
+            end if
+        end if
+
+        if itemType = "track" or itemType = "video"
+            return TrackToContentNode(item)
+        else if itemType = "album"
+            return AlbumToContentNode(item)
+        else if itemType = "playlist"
+            return PlaylistToContentNode(item)
+        else if itemType = "artist" or itemType = "channel"
+            return ArtistToContentNode(item)
+        end if
+        return invalid
+    end function
+
+    function ShelfItemsToContentNodes(items as object) as object
+        nodes = []
+        if not IsArray(items)
+            return nodes
+        end if
+        for each item in items
+            node = ShelfItemToContentNode(item)
+            if node <> invalid
+                nodes.push(node)
+            end if
+        end for
+        return nodes
+    end function
+
+    function BuildComponentRow(title as string, items as object) as object
+        nodes = ShelfItemsToContentNodes(items)
+        if nodes.Count() = 0
+            return invalid
+        end if
+
+        row = CreateObject("roSGNode", "FeedContentNode")
+        row.title = title
+        row.loadState = FeedLoadState.Loaded
+        row.appendChildren(nodes)
+        return row
+    end function
+
+    function BuildContentFromShelves(shelves as object) as object
+        content = CreateObject("roSGNode", "ContentNode")
+        if not IsArray(shelves)
+            return content
+        end if
+
+        for each shelf in shelves
+            if not IsAssociativeArray(shelf)
+                continue for
+            end if
+            title = ValidString(shelf.title)
+            row = BuildComponentRow(title, shelf.items)
+            if row <> invalid
+                content.appendChild(row)
+            end if
+        end for
+
+        return content
+    end function
+
+    function ContentNodeToTrack(node as object) as object
+        artist = ""
+        if node <> invalid and node.hasField("_author")
+            artist = ValidString(node._author)
+        end if
+        album = ""
+        if node <> invalid and node.hasField("album")
+            album = ValidString(node.album)
+        end if
+        if album = "" and node <> invalid
+            lines = node.lines
+            if IsArray(lines) and lines.Count() > 1
+                album = ValidString(lines[1])
+            end if
+        end if
+        durationText = ""
+        if node <> invalid and node.hasField("lengthText")
+            durationText = ValidString(node.lengthText)
+        end if
+        durationSeconds = 0
+        if node <> invalid and node.hasField("lengthSeconds")
+            durationSeconds = ValidInt(node.lengthSeconds)
+        end if
+        thumbnail = ""
+        if node <> invalid and node.hasField("thumbnail")
+            thumbnail = ValidString(node.thumbnail)
+        end if
+        videoId = ""
+        title = ""
+        if node <> invalid
+            videoId = ValidString(node.videoId)
+            title = ValidString(node.title)
+        end if
+
+        return {
+            type: "track"
+            videoId: videoId
+            title: title
+            artist: artist
+            album: album
+            durationText: durationText
+            durationSeconds: durationSeconds
+            thumbnail: thumbnail
+        }
+    end function
+
+    function RecordPlayed(node as object, preferences as object) as void
+        if node = invalid or preferences = invalid
+            return
+        end if
+        try
+            track = ContentNodeToTrack(node)
+            MusicLibraryService.AddToRecentlyPlayed(track, preferences)
+        catch error
+            LogWarn("Failed to record recently played track:", error)
+        end try
+    end function
+
+end namespace

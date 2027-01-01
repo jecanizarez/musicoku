@@ -1,0 +1,99 @@
+import "pkg:/components/Music/MusicContentUtils.bs"
+import "pkg:/components/Services/MusicCatalog/MusicCatalogService.bs"
+import "pkg:/components/Services/MusicLibrary/MusicLibraryService.bs"
+import "pkg:/source/utils/Locale.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/Types.bs"
+
+@job("MusicHomeJob")
+function ExecuteJob() as void
+    input = JobGetInput()
+    rowList = input.rowList
+    preferences = input.preferences
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    result = invalid
+    try
+        result = MusicCatalogService.GetHome({})
+    catch error
+        LogWarn("Failed to load music home:", error)
+    end try
+
+    if JobIsCancelled()
+        JobCancel()
+        return
+    end if
+
+    content = invalid
+    if IsAssociativeArray(result)
+        if result.error <> invalid and ValidString(result.error) <> ""
+            LogWarn("Music home error:", result.error)
+        end if
+        shelves = result.shelves
+        if IsArray(shelves)
+            content = MusicContentUtils.BuildContentFromShelves(shelves)
+        end if
+    end if
+
+    if content = invalid or content.getChildCount() = 0
+        content = BuildFallbackHomeContent(preferences)
+    end if
+
+    if content.getChildCount() > 0
+        rowList.content = content
+        JobSuccessData({ empty: false })
+    else
+        rowList.content = invalid
+        JobSuccessData({ empty: true })
+    end if
+end function
+
+function BuildFallbackHomeContent(preferences as object) as object
+    shelves = []
+    if preferences = invalid
+        return MusicContentUtils.BuildContentFromShelves(shelves)
+    end if
+
+    try
+        recentlyPlayed = MusicLibraryService.GetRecentlyPlayed(preferences)
+        recentlyPlayed = NormalizeItems(recentlyPlayed)
+        if recentlyPlayed.Count() > 0
+            shelves.push({
+                title: Tr(Locale.Music.RecentlyPlayed)
+                items: recentlyPlayed
+            })
+        end if
+
+        favorites = MusicLibraryService.GetFavorites(preferences)
+        favorites = NormalizeItems(favorites)
+        if favorites.Count() > 0
+            shelves.push({
+                title: Tr(Locale.Music.Favorites)
+                items: favorites
+            })
+        end if
+    catch error
+        LogWarn("Failed to load local music library:", error)
+    end try
+
+    return MusicContentUtils.BuildContentFromShelves(shelves)
+end function
+
+function NormalizeItems(value as dynamic) as object
+    if IsArray(value)
+        return value
+    end if
+    if IsAssociativeArray(value)
+        if IsArray(value.items)
+            return value.items
+        end if
+        if IsArray(value.tracks)
+            return value.tracks
+        end if
+    end if
+    return []
+end function
