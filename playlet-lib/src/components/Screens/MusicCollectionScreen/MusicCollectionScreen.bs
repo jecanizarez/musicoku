@@ -1,0 +1,169 @@
+import "pkg:/components/Dialog/DialogUtils.bs"
+import "pkg:/components/JobSystem/Jobs.bs"
+import "pkg:/components/JobSystem/JobSystem.bs"
+import "pkg:/components/Navigation/Navigation.bs"
+import "pkg:/source/utils/FocusManagement.bs"
+import "pkg:/source/utils/Locale.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/RemoteKeys.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+function Init()
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.subtitleLabel = m.top.findNode("subtitleLabel")
+    m.headerPoster = m.top.findNode("headerPoster")
+    m.loadingSpinner = m.top.findNode("loadingSpinner")
+    m.rowList = m.top.findNode("rowList")
+    m.rowList.screen = m.top
+
+    if m.loadingSpinner <> invalid
+        m.loadingSpinner.poster.width = 100
+        m.loadingSpinner.poster.height = 100
+        m.loadingSpinner.poster.uri = "pkg:/images/spinner.png"
+    end if
+end function
+
+function OnNodeReady() as void
+    m.rowList@.BindNode()
+    m.titleLabel.text = ValidString(m.top.title)
+    m.subtitleLabel.text = ""
+    StartLoad()
+end function
+
+function StartLoad() as void
+    if StringUtils.IsNullOrEmpty(m.top.browseId)
+        ShowLoadError(Tr(Locale.Music.LoadError))
+        return
+    end if
+
+    if m.collectionJob <> invalid
+        m.collectionJob.cancel = true
+    end if
+
+    SetLoading(true)
+
+    input = {
+        browseId: m.top.browseId
+        collectionType: ValidString(m.top.collectionType)
+        title: ValidString(m.top.title)
+        rowList: m.rowList
+    }
+
+    m.collectionJob = JobSystem.CreateCallback(OnCollectionJobDone)
+    JobSystem.QueueJob(m.jobQueue, Jobs.MusicCollectionJob, input, m.collectionJob)
+end function
+
+function OnCollectionJobDone(event as object) as void
+    JobSystem.UnobserveCallback(event.getRoSGNode())
+    m.collectionJob = invalid
+    SetLoading(false)
+
+    info = event.getInfo()
+    if info.cancel
+        return
+    end if
+
+    if not info.success
+        errorMessage = ValidString(info.error)
+        if errorMessage = ""
+            errorMessage = Tr(Locale.Music.LoadError)
+        end if
+        ShowLoadError(errorMessage)
+        return
+    end if
+
+    data = info.data
+    if not IsAssociativeArray(data)
+        return
+    end if
+
+    title = ValidString(data.title)
+    if title <> ""
+        m.top.title = title
+        m.titleLabel.text = title
+    end if
+
+    subtitle = ValidString(data.subtitle)
+    m.subtitleLabel.text = subtitle
+
+    thumbnail = ValidString(data.thumbnail)
+    if thumbnail <> ""
+        m.headerPoster.uri = thumbnail
+    end if
+
+    if data.hasContent = true
+        m.rowList.focusable = true
+        m.rowList.content = m.rowList.content
+        if m.top.focus
+            NodeSetFocus(m.rowList, true)
+        end if
+    else
+        DialogUtils.ShowDialogEx({
+            message: Tr(Locale.Dialogs.NoResultsFoundMessage)
+            title: Tr(Locale.Dialogs.NoResultsFound)
+        })
+    end if
+end function
+
+function ShowLoadError(message as string) as void
+    DialogUtils.ShowDialogEx({
+        message: message
+        title: Tr(Locale.Music.LoadError)
+        large: true
+    })
+end function
+
+function SetLoading(isLoading as boolean) as void
+    if m.loadingSpinner = invalid
+        return
+    end if
+    if isLoading
+        m.loadingSpinner.visible = true
+        m.loadingSpinner.control = "start"
+    else
+        m.loadingSpinner.visible = false
+        m.loadingSpinner.control = "stop"
+    end if
+end function
+
+function OnFocusChange() as void
+    if not m.top.focus
+        return
+    end if
+    if m.rowList.focusable and m.rowList.content <> invalid
+        NodeSetFocus(m.rowList, true)
+    end if
+end function
+
+function OnKeyEvent(key as string, press as boolean) as boolean
+    if NavigationKeyHandler(key, press).handled
+        return true
+    end if
+
+    if press and key = RemoteKeys.Back
+        Close()
+        return true
+    end if
+
+    return false
+end function
+
+function Close() as void
+    if m.collectionJob <> invalid
+        m.collectionJob.cancel = true
+        m.collectionJob = invalid
+    end if
+    m.appController@.PopScreen()
+    m.top.dispose = true
+end function
+
+function OnDispose() as void
+    if m.collectionJob <> invalid
+        m.collectionJob.cancel = true
+        m.collectionJob = invalid
+    end if
+    if m.rowList <> invalid
+        m.rowList.dispose = true
+    end if
+end function

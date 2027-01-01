@@ -1,0 +1,64 @@
+<component name="MusicCollectionScreen" extends="Group" includes="AutoBind,Focus,Disposable">
+    <interface>
+        <field id="browseId" type="string" />
+        <field id="collectionType" type="string" value="album" />
+        <field id="title" type="string" />
+        <field id="appController" type="node" bind="/AppController" />
+        <field id="navBar" type="node" bind="/NavBar" />
+        <field id="preferences" type="node" bind="/Preferences" />
+        <field id="jobQueue" type="node" bind="/JobQueue" />
+    </interface>
+    <children>
+        <Rectangle
+            width="1280"
+            height="720"
+            color="#242424" />
+
+        <Poster
+            id="headerPoster"
+            translation="[90,45]"
+            width="140"
+            height="140"
+            loadDisplayMode="scaleToZoom"
+            failedBitmapUri="pkg:/images/thumbnail-missing.jpg" />
+
+        <Label
+            id="titleLabel"
+            translation="[260,50]"
+            width="900"
+            maxLines="2"
+            wrap="true"
+            font="font:MediumBoldSystemFont" />
+
+        <Label
+            id="subtitleLabel"
+            translation="[260,115]"
+            width="900"
+            maxLines="2"
+            wrap="true"
+            font="font:SmallestSystemFont" />
+
+        <BusySpinner
+            id="loadingSpinner"
+            spinInterval="1"
+            translation="[620,340]"
+            visible="false" />
+
+        <VideoRowList
+            itemComponentName="RowCell"
+            id="rowList"
+            focusable="false"
+            translation="[0,235]"
+            numRows="1"
+            rowitemSize="[[350,196]]"
+            rowItemSpacing="[[25,0]]"
+            itemSize="[1280,326]"
+            itemSpacing="[0,65]"
+            rowLabelOffset="[[90,20]]"
+            focusXOffset="[90]"
+            showRowLabel="[true]"
+            rowFocusAnimationStyle="floatingfocus"
+            variableWidthItems="true"
+            focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png" />
+    </children>
+</component>

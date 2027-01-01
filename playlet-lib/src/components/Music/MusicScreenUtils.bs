@@ -1,0 +1,80 @@
+import "pkg:/components/Music/MusicContentUtils.bs"
+import "pkg:/source/utils/Logging.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace MusicScreenUtils
+
+    function OpenCollection(item as object, appController as object) as void
+        if item = invalid or appController = invalid
+            return
+        end if
+
+        browseId = ""
+        if item.hasField("browseId")
+            browseId = ValidString(item.browseId)
+        end if
+        if browseId = "" and item.hasField("playlistId")
+            browseId = ValidString(item.playlistId)
+        end if
+        if browseId = ""
+            LogWarn("Cannot open music collection: missing browseId")
+            return
+        end if
+
+        collectionType = MusicContentUtils.GetMusicType(item)
+        if collectionType <> "album" and collectionType <> "playlist"
+            if browseId.StartsWith("VL")
+                collectionType = "playlist"
+            else
+                collectionType = "album"
+            end if
+        end if
+
+        title = ""
+        if item.hasField("title")
+            title = ValidString(item.title)
+        end if
+        OpenCollectionScreen(browseId, collectionType, title, appController)
+    end function
+
+    function OpenArtist(item as object, appController as object) as void
+        if item = invalid or appController = invalid
+            return
+        end if
+
+        browseId = ""
+        if item.hasField("browseId")
+            browseId = ValidString(item.browseId)
+        end if
+        if browseId = "" and item.hasField("authorId")
+            browseId = ValidString(item.authorId)
+        end if
+        if browseId = ""
+            LogWarn("Cannot open music artist: missing browseId")
+            return
+        end if
+
+        title = ""
+        if item.hasField("title")
+            title = ValidString(item.title)
+        end if
+        if title = "" and item.hasField("_author")
+            title = ValidString(item._author)
+        end if
+        OpenCollectionScreen(browseId, "artist", title, appController)
+    end function
+
+    function OpenCollectionScreen(browseId as string, collectionType as string, title as string, appController as object) as void
+        screen = CreateObject("roSGNode", "MusicCollectionScreen")
+        if screen = invalid
+            LogError("Failed to create MusicCollectionScreen")
+            return
+        end if
+        screen.browseId = browseId
+        screen.collectionType = collectionType
+        screen.title = title
+        appController@.PushScreen(screen)
+        screen@.BindNode()
+    end function
+
+end namespace

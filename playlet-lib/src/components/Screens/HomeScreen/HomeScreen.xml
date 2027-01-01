@@ -3,7 +3,8 @@
         <field id="navBar" type="node" bind="/NavBar" />
         <field id="invidious" type="node" bind="/Invidious" />
         <field id="preferences" type="node" bind="/Preferences" />
-        <field id="feedFile" type="string" value="libpkg:/config/default_home_layout.yaml" />
+        <field id="jobQueue" type="node" bind="/JobQueue" />
+        <function name="Refresh" />
     </interface>
     <children>
         <VideoRowList
@@ -22,5 +23,15 @@
             variableWidthItems="true"
             focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png"
         />
+        <Label
+            id="hintLabel"
+            translation="[145,300]"
+            width="920"
+            height="120"
+            horizAlign="center"
+            vertAlign="center"
+            font="font:SmallSystemFont"
+            wrap="true"
+            visible="false" />
     </children>
 </component>

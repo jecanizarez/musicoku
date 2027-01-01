@@ -2,6 +2,8 @@ import "pkg:/components/ChannelView/ChannelUtils.bs"
 import "pkg:/components/ContextMenu/ContextMenuUtils.bs"
 import "pkg:/components/JobSystem/Jobs.bs"
 import "pkg:/components/JobSystem/JobSystem.bs"
+import "pkg:/components/Music/MusicContentUtils.bs"
+import "pkg:/components/Music/MusicScreenUtils.bs"
 import "pkg:/components/Navigation/LongPress.bs"
 import "pkg:/components/PlaylistView/PlaylistUtils.bs"
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
@@ -99,15 +101,30 @@ function OnRowItemSelected(index as object) as void
     if rowItem.type = "video"
         videoId = rowItem.videoId
         LogInfo("Play video: " + videoId)
+        if MusicContentUtils.IsMusicTrack(rowItem)
+            MusicContentUtils.RecordPlayed(rowItem, m.preferences)
+        end if
         m.videoQueue.playVideo = rowItem
     else if rowItem.type = "playlist"
-        playlistId = rowItem.playlistId
-        LogInfo("Open playlist: " + playlistId)
-        OpenPlaylist(rowItem)
+        if MusicContentUtils.IsMusicCollection(rowItem)
+            MusicScreenUtils.OpenCollection(rowItem, m.appController)
+        else
+            playlistId = rowItem.playlistId
+            LogInfo("Open playlist: " + playlistId)
+            OpenPlaylist(rowItem)
+        end if
     else if rowItem.type = "channel"
-        authorId = rowItem.authorId
-        LogInfo("Open channel: " + authorId)
-        OpenChannel(rowItem)
+        if MusicContentUtils.IsMusicArtist(rowItem)
+            MusicScreenUtils.OpenArtist(rowItem, m.appController)
+        else
+            authorId = rowItem.authorId
+            LogInfo("Open channel: " + authorId)
+            OpenChannel(rowItem)
+        end if
+    else if rowItem.type = "album" or rowItem.type = "musicPlaylist"
+        MusicScreenUtils.OpenCollection(rowItem, m.appController)
+    else if rowItem.type = "artist"
+        MusicScreenUtils.OpenArtist(rowItem, m.appController)
     else
         LogWarnNoTelemetry("Unknown row item type:", rowItem.type)
     end if
@@ -146,6 +163,18 @@ end function
 function GetContextMenuOptionsForItem(rowItem as object) as object
     options = []
 
+    if MusicContentUtils.IsMusicCollection(rowItem)
+        if MusicContentUtils.GetMusicType(rowItem) = "album"
+            options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.OpenAlbum), m.top, "OpenMusicCollection", [rowItem]))
+        else
+            options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.OpenPlaylist), m.top, "OpenMusicCollection", [rowItem]))
+        end if
+        return options
+    else if MusicContentUtils.IsMusicArtist(rowItem)
+        options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.OpenArtist), m.top, "OpenMusicArtist", [rowItem]))
+        return options
+    end if
+
     if rowItem.type = "video"
         options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.PlayVideo), m.videoQueue, "FuncPlayVideo", [rowItem]))
         options.push(ContextMenuUtils.CreateOption(Tr(Locale.ContextMenu.QueueVideo), m.videoQueue, "FuncAddToQueueVideo", [rowItem]))
@@ -176,6 +205,14 @@ end function
 
 function OpenPlaylist(playlist as object)
     PlaylistUtils.Open(playlist)
+end function
+
+function OpenMusicCollection(item as object) as void
+    MusicScreenUtils.OpenCollection(item, m.appController)
+end function
+
+function OpenMusicArtist(item as object) as void
+    MusicScreenUtils.OpenArtist(item, m.appController)
 end function
 
 function OpenChannel(channel as object)
