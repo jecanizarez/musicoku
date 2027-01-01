@@ -4,6 +4,7 @@
 
   type QueueItem = {
     videoId?: string;
+    videoid?: string;
     title?: string;
     author?: string;
     thumbnail?: string;
@@ -12,6 +13,7 @@
   type QueueDto = {
     items?: QueueItem[];
     nowPlaying?: QueueItem | null;
+    nowplaying?: QueueItem | null;
     index?: number;
   };
 
@@ -21,7 +23,12 @@
     try {
       const data = await PlayletApi.getQueue();
       if (data && typeof data === "object") {
-        queue = data as QueueDto;
+        const raw = data as QueueDto & { items?: QueueItem[] };
+        queue = {
+          ...raw,
+          items: Array.isArray(raw.items) ? raw.items : [],
+          nowPlaying: raw.nowPlaying ?? raw.nowplaying ?? null,
+        };
       }
     } catch {
       // Keep the last known state if the TV is temporarily unreachable.
