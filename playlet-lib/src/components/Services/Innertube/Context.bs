@@ -166,7 +166,7 @@ namespace Innertube
             "osName": "Windows"
             "osVersion": "10.0"
             "platform": "DESKTOP"
-            "clientFormFactor": "UNKNOWN_FACTOR"
+            "clientFormFactor": "UNKNOWN_FORM_FACTOR"
             "userInterfaceTheme": "USER_INTERFACE_THEME_LIGHT"
             "timeZone": deviceInfo.GetTimeZone()
             "originalUrl": INNERTUBE_MUSIC_ORIGIN

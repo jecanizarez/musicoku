@@ -26,12 +26,60 @@
     tracks.length + albums.length + artists.length + playlists.length;
   $: resultError = results?.error?.trim() ? results.error.trim() : errorMessage;
 
+  // Roku's FormatJson lowercases associative-array keys, so accept both casings.
+  function normalizeTrack(raw: any): MusicTrack {
+    return {
+      type: raw?.type ?? "track",
+      videoId: raw?.videoId ?? raw?.videoid ?? "",
+      title: raw?.title ?? "",
+      artist: raw?.artist ?? "",
+      album: raw?.album ?? "",
+      durationText: raw?.durationText ?? raw?.durationtext ?? "",
+      durationSeconds: Number(raw?.durationSeconds ?? raw?.durationseconds ?? 0),
+      thumbnail: raw?.thumbnail ?? "",
+    };
+  }
+
+  function normalizeAlbum(raw: any): MusicAlbum {
+    return {
+      type: raw?.type ?? "album",
+      browseId: raw?.browseId ?? raw?.browseid ?? "",
+      title: raw?.title ?? "",
+      artist: raw?.artist ?? "",
+      year: raw?.year ?? "",
+      thumbnail: raw?.thumbnail ?? "",
+      itemCount: Number(raw?.itemCount ?? raw?.itemcount ?? 0),
+    };
+  }
+
+  function normalizeArtist(raw: any): MusicArtist {
+    return {
+      type: raw?.type ?? "artist",
+      browseId: raw?.browseId ?? raw?.browseid ?? "",
+      title: raw?.title ?? "",
+      subtitle: raw?.subtitle ?? "",
+      thumbnail: raw?.thumbnail ?? "",
+    };
+  }
+
+  function normalizePlaylist(raw: any): MusicPlaylist {
+    return {
+      type: raw?.type ?? "playlist",
+      browseId: raw?.browseId ?? raw?.browseid ?? "",
+      playlistId: raw?.playlistId ?? raw?.playlistid ?? "",
+      title: raw?.title ?? "",
+      author: raw?.author ?? "",
+      thumbnail: raw?.thumbnail ?? "",
+      itemCount: Number(raw?.itemCount ?? raw?.itemcount ?? 0),
+    };
+  }
+
   function normalizeResults(raw: any): MusicSearchResults {
     return {
-      tracks: Array.isArray(raw?.tracks) ? raw.tracks : [],
-      albums: Array.isArray(raw?.albums) ? raw.albums : [],
-      artists: Array.isArray(raw?.artists) ? raw.artists : [],
-      playlists: Array.isArray(raw?.playlists) ? raw.playlists : [],
+      tracks: Array.isArray(raw?.tracks) ? raw.tracks.map(normalizeTrack) : [],
+      albums: Array.isArray(raw?.albums) ? raw.albums.map(normalizeAlbum) : [],
+      artists: Array.isArray(raw?.artists) ? raw.artists.map(normalizeArtist) : [],
+      playlists: Array.isArray(raw?.playlists) ? raw.playlists.map(normalizePlaylist) : [],
       shelves: Array.isArray(raw?.shelves) ? raw.shelves : [],
       source: typeof raw?.source === "string" ? raw.source : undefined,
       error: typeof raw?.error === "string" ? raw.error : undefined,
