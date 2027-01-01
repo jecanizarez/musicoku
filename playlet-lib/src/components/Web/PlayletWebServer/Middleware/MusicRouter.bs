@@ -1,0 +1,68 @@
+import "pkg:/components/Services/MusicCatalog/MusicCatalogService.bs"
+import "pkg:/components/Web/WebServer/Http/HttpRouter.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace Http
+
+    class MusicRouter extends HttpRouter
+
+        function new(server as object)
+            super()
+
+            m.server = server
+        end function
+
+        @get("/api/music/search")
+        function Search(context as object) as boolean
+            request = context.request
+            response = context.response
+
+            q = request.query.q
+            if IsString(q)
+                q = q.Trim()
+            end if
+            if not IsString(q) or StringUtils.IsNullOrEmpty(q)
+                response.Json({
+                    tracks: []
+                    albums: []
+                    artists: []
+                    playlists: []
+                    shelves: []
+                    error: ""
+                })
+                return true
+            end if
+
+            result = MusicCatalogService.Search(q, {})
+
+            payload = {
+                tracks: []
+                albums: []
+                artists: []
+                playlists: []
+                shelves: []
+            }
+            if IsAssociativeArray(result)
+                arrayFields = ["tracks", "albums", "artists", "playlists", "shelves"]
+                for each field in arrayFields
+                    if IsArray(result[field])
+                        payload[field] = result[field]
+                    end if
+                end for
+                if IsString(result.error) and not StringUtils.IsNullOrEmpty(result.error)
+                    payload["error"] = result.error
+                end if
+                if IsString(result.source) and not StringUtils.IsNullOrEmpty(result.source)
+                    payload["source"] = result.source
+                end if
+            end if
+
+            response.headers["Cache-Control"] = "no-cache"
+            response.Json(payload)
+            return true
+        end function
+
+    end class
+
+end namespace
