@@ -1,3 +1,9 @@
+# Musicoku
+
+**Musicoku** is a music-only fork of [Playlet](https://github.com/iBicha/playlet) for Roku, built around YouTube Music catalog queries and audio-only playback.
+
+> Upstream Playlet documentation follows. Internal component names still use `Playlet*` for compatibility (see `docs/adr/0004-keep-internal-playlet-names.md`).
+
 <!-- markdownlint-disable MD033 MD041 -->
 <p align="center">
   <img src="docs/banner.png" style="display:block;text-align:center" alt="Playlet Logo" width="800"/>

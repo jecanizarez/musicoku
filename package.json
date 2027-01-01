@@ -1,7 +1,7 @@
 {
-    "name": "playlet",
+    "name": "musicoku",
     "version": "0.48.12",
-    "description": "Unofficial YouTube client for Roku",
+    "description": "Music-only unofficial YouTube Music client for Roku",
     "devDependencies": {
         "@rokucommunity/bslint": "^0.8.46",
         "@types/crypto-js": "^4.2.2",
