@@ -9,6 +9,7 @@ namespace Innertube
         IOS = "IOS"
         Tv = "TV"
         TvDowngraded = "TV_DOWNGRADED"
+        WebRemix = "WEB_REMIX"
     end enum
 
     function CreateHeaders(client as Innertube.ClientType) as object
@@ -44,6 +45,16 @@ namespace Innertube
                 "x-youtube-client-name": INNERTUBE_TV_CLIENT_NAME
                 "x-youtube-client-version": INNERTUBE_TV_CLIENT_VERSION_DOWNGRADED
             }
+        else if client = ClientType.WebRemix
+            return {
+                "accept": "*/*"
+                "accept-language": "*"
+                "user-agent": INNERTUBE_MUSIC_USER_AGENT
+                "x-youtube-client-name": INNERTUBE_MUSIC_CLIENT_NAME
+                "x-youtube-client-version": INNERTUBE_MUSIC_CLIENT_VERSION
+                "origin": INNERTUBE_MUSIC_ORIGIN
+                "referer": INNERTUBE_MUSIC_ORIGIN + "/"
+            }
         else
             throw "Invalid client type"
         end if
@@ -58,6 +69,8 @@ namespace Innertube
             contextClient = CreateContextClientIOS(deviceInfo)
         else if client = ClientType.Tv or client = ClientType.TvDowngraded
             contextClient = CreateContextClientTv(deviceInfo, client, livingRoomPoTokenId)
+        else if client = ClientType.WebRemix
+            contextClient = CreateContextClientWebRemix(deviceInfo, options)
         else
             throw "Invalid client type"
         end if
@@ -137,6 +150,45 @@ namespace Innertube
                 "isWebNativeShareAvailable": true
             }
         }
+    end function
+
+    function CreateContextClientWebRemix(deviceInfo as object, options = invalid as object) as object
+        contextClient = {
+            "hl": GetCurrentLocale(deviceInfo)
+            "gl": GetContentRegion(deviceInfo)
+            "remoteHost": ""
+            "screenDensityFloat": 1
+            "screenHeightPoints": 1440
+            "screenPixelDensity": 1
+            "screenWidthPoints": 2560
+            "clientName": "WEB_REMIX"
+            "clientVersion": INNERTUBE_MUSIC_CLIENT_VERSION
+            "osName": "Windows"
+            "osVersion": "10.0"
+            "platform": "DESKTOP"
+            "clientFormFactor": "UNKNOWN_FACTOR"
+            "userInterfaceTheme": "USER_INTERFACE_THEME_LIGHT"
+            "timeZone": deviceInfo.GetTimeZone()
+            "originalUrl": INNERTUBE_MUSIC_ORIGIN
+            "userAgent": INNERTUBE_MUSIC_USER_AGENT
+            "deviceMake": ""
+            "deviceModel": ""
+            "browserName": INNERTUBE_WEB_BROWSER_NAME
+            "browserVersion": INNERTUBE_WEB_BROWSER_VERSION
+            "utcOffsetMinutes": -240
+            "memoryTotalKbytes": "8000000"
+            "mainAppWebInfo": {
+                "graftUrl": INNERTUBE_MUSIC_ORIGIN
+                "pwaInstallabilityStatus": "PWA_INSTALLABILITY_STATUS_UNKNOWN"
+                "webDisplayMode": "WEB_DISPLAY_MODE_BROWSER"
+                "isWebNativeShareAvailable": true
+            }
+        }
+        visitorData = OptionUtils.Get(options, "visitorData")
+        if not StringUtils.IsNullOrEmpty(visitorData)
+            contextClient["visitorData"] = visitorData
+        end if
+        return contextClient
     end function
 
     function CreateContextClientIOS(deviceInfo as object) as object

@@ -25,3 +25,8 @@ const INNERTUBE_TV_OS_VERSION = "4.0.0.2"
 const INNERTUBE_TV_USER_AGENT = "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15"
 
 const INNERTUBE_TV_CLIENT_VERSION_DOWNGRADED = "5.20260114"
+
+const INNERTUBE_MUSIC_CLIENT_NAME = "67"
+const INNERTUBE_MUSIC_CLIENT_VERSION = "1.20261213.16.00"
+const INNERTUBE_MUSIC_ORIGIN = "https://music.youtube.com"
+const INNERTUBE_MUSIC_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36"

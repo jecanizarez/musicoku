@@ -1,0 +1,130 @@
+import "pkg:/components/Services/Innertube/Constants.bs"
+import "pkg:/components/Services/Innertube/Context.bs"
+import "pkg:/components/Services/Innertube/MusicParser.bs"
+import "pkg:/components/Services/Innertube/SearchEndpoint.bs"
+import "pkg:/source/services/HttpClient.bs"
+import "pkg:/source/utils/OptionUtils.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace InnertubeMusic
+
+    function Search(query as string, options = invalid as object) as object
+        continuation = OptionUtils.Get(options, "continuation")
+        if StringUtils.IsNullOrEmpty(query) and StringUtils.IsNullOrEmpty(continuation)
+            return InnertubeMusicParser.CreateEmptyResult()
+        end if
+
+        params = OptionUtils.Get(options, "params")
+        cancellation = OptionUtils.Get(options, "cancellation")
+        raw = OptionUtils.GetOrDefault(options, "raw", false)
+
+        deviceInfo = CreateObject("roDeviceInfo")
+        payload = {
+            context: Innertube.CreateContext(Innertube.ClientType.WebRemix, deviceInfo, options)
+        }
+        if not StringUtils.IsNullOrEmpty(continuation)
+            payload["continuation"] = continuation
+        else
+            payload["query"] = query
+            if not StringUtils.IsNullOrEmpty(params)
+                payload["params"] = params
+            end if
+        end if
+
+        request = HttpClient.Post("https://music.youtube.com/youtubei/v1/search?prettyPrint=false&alt=json").JsonBody(payload)
+        request.Headers(Innertube.CreateHeaders(Innertube.ClientType.WebRemix))
+        request.Cancellation(cancellation)
+        if raw
+            request.LogCurlCommand()
+        end if
+
+        response = request.Await()
+        if not response.IsSuccess()
+            return {
+                error: response.ErrorMessage()
+            }
+        end if
+
+        json = response.Json()
+        if raw
+            return json
+        end if
+
+        return InnertubeMusicParser.ParseSearchResponse(json)
+    end function
+
+    function Browse(browseId as string, options = invalid as object) as object
+        continuation = OptionUtils.Get(options, "continuation")
+        if StringUtils.IsNullOrEmpty(browseId) and StringUtils.IsNullOrEmpty(continuation)
+            return {
+                error: "Missing browseId"
+            }
+        end if
+
+        params = OptionUtils.Get(options, "params")
+        cancellation = OptionUtils.Get(options, "cancellation")
+        raw = OptionUtils.GetOrDefault(options, "raw", false)
+
+        deviceInfo = CreateObject("roDeviceInfo")
+        payload = {
+            context: Innertube.CreateContext(Innertube.ClientType.WebRemix, deviceInfo, options)
+        }
+        if not StringUtils.IsNullOrEmpty(continuation)
+            payload["continuation"] = continuation
+        else
+            payload["browseId"] = browseId
+            if not StringUtils.IsNullOrEmpty(params)
+                payload["params"] = params
+            end if
+        end if
+
+        request = HttpClient.Post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false&alt=json").JsonBody(payload)
+        request.Headers(Innertube.CreateHeaders(Innertube.ClientType.WebRemix))
+        request.Cancellation(cancellation)
+        if raw
+            request.LogCurlCommand()
+        end if
+
+        response = request.Await()
+        if not response.IsSuccess()
+            return {
+                error: response.ErrorMessage()
+            }
+        end if
+
+        json = response.Json()
+        if raw
+            return json
+        end if
+
+        return InnertubeMusicParser.ParseBrowseResponse(json, browseId)
+    end function
+
+    function SearchSuggestions(query as string, cancellation = invalid as object) as object
+        if StringUtils.IsNullOrEmpty(query)
+            return {
+                suggestions: []
+            }
+        end if
+        return Innertube.SearchSuggestions(query, cancellation)
+    end function
+
+    ' Regular YouTube WEB search for music videos, returned raw for InnertubeMusicParser.ParseYouTubeSearchResponse.
+    function SearchYouTubeFallback(query as string, options = invalid as object) as object
+        if StringUtils.IsNullOrEmpty(query)
+            return {
+                error: "Missing query"
+            }
+        end if
+        cancellation = OptionUtils.Get(options, "cancellation")
+        return Innertube.Search(query, {
+            raw: true
+            searchFilters: {
+                type: "video"
+            }
+            cancellation: cancellation
+        })
+    end function
+
+end namespace

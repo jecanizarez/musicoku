@@ -1,0 +1,1286 @@
+import "pkg:/source/utils/ObjectUtils.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace InnertubeMusicParser
+
+    function ParseSearchResponse(payload as dynamic) as object
+        return ParseGenericResponse(payload)
+    end function
+
+    ' Generic parser for YouTube Music responses. Always returns all result buckets.
+    function ParseGenericResponse(payload as dynamic) as object
+        result = CreateEmptyResult()
+        if not IsAssociativeArray(payload)
+            result["error"] = "Invalid response data"
+            return result
+        end if
+
+        contents = payload["contents"]
+        if contents = invalid
+            contents = payload["continuationContents"]
+        end if
+
+        if IsAssociativeArray(contents) or IsArray(contents)
+            ParseContentsNode(contents, result, {}, 0)
+        end if
+
+        return result
+    end function
+
+    function ParseBrowseResponse(payload as dynamic, browseId as string) as object
+        base = ParseGenericResponse(payload)
+        header = ParseHeader(payload)
+        id = ValidString(browseId)
+
+        if StringUtils.IsNullOrEmpty(header.title)
+            header.title = id
+        end if
+
+        kind = DetermineBrowseKind(id, header, payload)
+
+        if kind = "album"
+            album = BuildHeaderAlbum(header, id)
+            tracks = ValidArray(base["tracks"])
+            if album.itemCount = 0 and tracks.Count() > 0
+                album.itemCount = tracks.Count()
+            end if
+            for each track in tracks
+                if not IsAssociativeArray(track)
+                    continue for
+                end if
+                if StringUtils.IsNullOrEmpty(ValidString(track["album"]))
+                    track["album"] = album.title
+                end if
+                if StringUtils.IsNullOrEmpty(ValidString(track["artist"]))
+                    track["artist"] = album.artist
+                end if
+                if StringUtils.IsNullOrEmpty(ValidString(track["thumbnail"]))
+                    track["thumbnail"] = album.thumbnail
+                end if
+            end for
+
+            result = {
+                album: album
+                tracks: tracks
+            }
+            CopyOptionalFields(base, result)
+            return result
+        else if kind = "playlist"
+            tracks = ValidArray(base["tracks"])
+            playlist = BuildHeaderPlaylist(header, id)
+            if playlist.itemCount = 0 and tracks.Count() > 0
+                playlist.itemCount = tracks.Count()
+            end if
+            result = {
+                playlist: playlist
+                tracks: tracks
+                shelves: ValidArray(base["shelves"])
+            }
+            CopyOptionalFields(base, result)
+            return result
+        else if kind = "artist"
+            subtitle = "Artist"
+            if ValidString(header.typeLabel) = "profile"
+                subtitle = "Profile"
+            end if
+            artist = {
+                type: "artist"
+                browseId: id
+                title: header.title
+                subtitle: subtitle
+                thumbnail: header.thumbnail
+            }
+            result = {
+                artist: artist
+                tracks: ValidArray(base["tracks"])
+                albums: ValidArray(base["albums"])
+                playlists: ValidArray(base["playlists"])
+                shelves: ValidArray(base["shelves"])
+            }
+            CopyOptionalFields(base, result)
+            return result
+        else if kind = "home"
+            result = {
+                shelves: ValidArray(base["shelves"])
+            }
+            CopyOptionalFields(base, result)
+            return result
+        else
+            result = {
+                tracks: ValidArray(base["tracks"])
+                albums: ValidArray(base["albums"])
+                artists: ValidArray(base["artists"])
+                playlists: ValidArray(base["playlists"])
+                shelves: ValidArray(base["shelves"])
+            }
+            CopyOptionalFields(base, result)
+            return result
+        end if
+    end function
+
+    function ParseYouTubeSearchResponse(payload as dynamic) as object
+        result = {
+            tracks: []
+        }
+        if not IsAssociativeArray(payload)
+            result["error"] = "Invalid response data"
+            return result
+        end if
+        if payload.DoesExist("error") and not payload.DoesExist("contents")
+            result["error"] = ValidString(payload["error"])
+            return result
+        end if
+
+        CollectYouTubeRenderers(payload, result, 0)
+        return result
+    end function
+
+    ' Returns audio-only adaptive formats from a /player payload for audio playback tests.
+    function ParseAudioFormats(payload as dynamic) as object
+        formats = []
+        if not IsAssociativeArray(payload)
+            return formats
+        end if
+        adaptive = ObjectUtils.Dig(payload, ["streamingData", "adaptiveFormats"])
+        if not IsArray(adaptive)
+            return formats
+        end if
+        for each fmt in adaptive
+            if not IsAssociativeArray(fmt)
+                continue for
+            end if
+            mimeType = ValidString(fmt["mimeType"])
+            if not mimeType.StartsWith("audio/")
+                continue for
+            end if
+            entry = {
+                itag: `${fmt["itag"]}`
+                mimeType: mimeType
+                bitrate: ValidInt(fmt["bitrate"])
+                audioQuality: ValidString(fmt["audioQuality"])
+            }
+            if IsString(fmt["url"])
+                entry["url"] = fmt["url"]
+            end if
+            if IsString(fmt["signatureCipher"])
+                entry["signatureCipher"] = fmt["signatureCipher"]
+            end if
+            formats.Push(entry)
+        end for
+        return formats
+    end function
+
+    function DurationToSeconds(durationText as dynamic) as integer
+        text = ValidString(durationText).Trim()
+        if text = ""
+            return 0
+        end if
+        parts = text.Split(":")
+        if parts.Count() = 2
+            minutes = ParseExactInt(parts[0], -1)
+            seconds = ParseExactInt(parts[1], -1)
+            if minutes < 0 or seconds < 0
+                return 0
+            end if
+            return minutes * 60 + seconds
+        else if parts.Count() = 3
+            hours = ParseExactInt(parts[0], -1)
+            minutes = ParseExactInt(parts[1], -1)
+            seconds = ParseExactInt(parts[2], -1)
+            if hours < 0 or minutes < 0 or seconds < 0
+                return 0
+            end if
+            return hours * 3600 + minutes * 60 + seconds
+        end if
+        return 0
+    end function
+
+    function DurationSeconds(durationText as dynamic) as integer
+        return DurationToSeconds(durationText)
+    end function
+
+    function ParseDurationSeconds(durationText as dynamic) as integer
+        return DurationToSeconds(durationText)
+    end function
+
+    function CreateEmptyResult() as object
+        return {
+            tracks: []
+            albums: []
+            artists: []
+            playlists: []
+            shelves: []
+        }
+    end function
+
+    function AddError(result as object, message as string) as void
+        if message = ""
+            return
+        end if
+        if result.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(result["error"]))
+            if result["error"].InStr(message) = -1
+                result["error"] = result["error"] + " " + message
+            end if
+        else
+            result["error"] = message
+        end if
+    end function
+
+    function CopyOptionalFields(source as object, target as object) as void
+        if source.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(source["error"]))
+            target["error"] = source["error"]
+        end if
+        if source.DoesExist("continuation") and not StringUtils.IsNullOrEmpty(ValidString(source["continuation"]))
+            target["continuation"] = source["continuation"]
+        end if
+    end function
+
+    function GetContainerKeys() as object
+        return [
+            "contents"
+            "items"
+            "tabs"
+            "content"
+            "sectionListRenderer"
+            "itemSectionRenderer"
+            "tabRenderer"
+            "tabbedSearchResultsRenderer"
+            "twoColumnBrowseResultsRenderer"
+            "singleColumnBrowseResultsRenderer"
+            "primaryContents"
+            "secondaryContents"
+            "continuationContents"
+            "musicShelfContinuation"
+            "musicCarouselShelfContinuation"
+            "gridContinuation"
+            "sectionListContinuation"
+            "response"
+            "onResponseReceivedActions"
+            "onResponseReceivedCommands"
+        ]
+    end function
+
+    function ParseContentsNode(node as dynamic, result as object, context as object, depth = 0 as integer) as void
+        if node = invalid or depth > 30
+            return
+        end if
+        if IsArray(node)
+            for each item in node
+                ParseContentsNode(item, result, context, depth + 1)
+            end for
+            return
+        end if
+        if not IsAssociativeArray(node)
+            return
+        end if
+
+        if node.DoesExist("messageRenderer")
+            message = ParseText(ObjectUtils.Dig(node, ["messageRenderer", "text"]))
+            AddError(result, message)
+            return
+        end if
+
+        if node.DoesExist("continuationItemRenderer")
+            token = ExtractContinuationFromNode(node)
+            if token <> ""
+                result["continuation"] = token
+            end if
+            return
+        end if
+
+        if node.DoesExist("continuationCommand")
+            token = ObjectUtils.Dig(node, ["continuationCommand", "token"])
+            if IsString(token) and token <> ""
+                result["continuation"] = token
+            end if
+        end if
+
+        if node.DoesExist("musicShelfRenderer") and IsAssociativeArray(node["musicShelfRenderer"])
+            ParseMusicShelfRenderer(node["musicShelfRenderer"], result, context)
+            return
+        end if
+        if node.DoesExist("musicCarouselShelfRenderer") and IsAssociativeArray(node["musicCarouselShelfRenderer"])
+            ParseMusicCarouselShelfRenderer(node["musicCarouselShelfRenderer"], result, context)
+            return
+        end if
+        if node.DoesExist("musicGridRenderer") and IsAssociativeArray(node["musicGridRenderer"])
+            ParseMusicGridRenderer(node["musicGridRenderer"], result, context)
+            return
+        end if
+        if node.DoesExist("musicCardShelfRenderer") and IsAssociativeArray(node["musicCardShelfRenderer"])
+            ParseMusicCardShelfRenderer(node["musicCardShelfRenderer"], result, context)
+            return
+        end if
+        if node.DoesExist("musicResponsiveListItemRenderer") and IsAssociativeArray(node["musicResponsiveListItemRenderer"])
+            entity = ParseMusicResponsiveListItem(node["musicResponsiveListItemRenderer"], context)
+            AddEntityToResult(entity, result)
+            return
+        end if
+        if node.DoesExist("musicTwoRowItemRenderer") and IsAssociativeArray(node["musicTwoRowItemRenderer"])
+            entity = ParseMusicTwoRowItem(node["musicTwoRowItemRenderer"], context)
+            AddEntityToResult(entity, result)
+            return
+        end if
+
+        for each key in GetContainerKeys()
+            if node.DoesExist(key)
+                child = node[key]
+                if IsAssociativeArray(child) or IsArray(child)
+                    ParseContentsNode(child, result, context, depth + 1)
+                end if
+            end if
+        end for
+    end function
+
+    function ParseMusicShelfRenderer(renderer as object, result as object, context as object) as void
+        title = ParseText(renderer["title"])
+        shelf = {
+            title: title
+            items: []
+        }
+        token = ExtractContinuationFromRenderer(renderer)
+        if token <> ""
+            shelf["continuation"] = token
+            result["continuation"] = token
+        end if
+
+        contents = renderer["contents"]
+        if IsArray(contents)
+            for each child in contents
+                if IsAssociativeArray(child) and child.DoesExist("continuationItemRenderer")
+                    childToken = ExtractContinuationFromNode(child)
+                    if childToken <> ""
+                        result["continuation"] = childToken
+                        shelf["continuation"] = childToken
+                    end if
+                    continue for
+                end if
+                entity = ParseRendererNode(child, context)
+                if entity <> invalid
+                    shelf.items.Push(entity)
+                    AddEntityToResult(entity, result)
+                end if
+            end for
+        end if
+
+        if shelf.items.Count() > 0 or title <> ""
+            result.shelves.Push(shelf)
+        end if
+    end function
+
+    function ParseMusicCarouselShelfRenderer(renderer as object, result as object, context as object) as void
+        title = ""
+        header = renderer["header"]
+        if IsAssociativeArray(header)
+            title = ParseText(ObjectUtils.Dig(header, ["musicCarouselShelfBasicHeaderRenderer", "title"]))
+            if title = ""
+                title = ParseText(ObjectUtils.Dig(header, ["musicHeaderRenderer", "title"]))
+            end if
+        end if
+
+        shelf = {
+            title: title
+            items: []
+        }
+        token = ExtractContinuationFromRenderer(renderer)
+        if token <> ""
+            shelf["continuation"] = token
+            result["continuation"] = token
+        end if
+
+        contents = renderer["contents"]
+        if IsArray(contents)
+            for each child in contents
+                if IsAssociativeArray(child) and child.DoesExist("continuationItemRenderer")
+                    childToken = ExtractContinuationFromNode(child)
+                    if childToken <> ""
+                        result["continuation"] = childToken
+                        shelf["continuation"] = childToken
+                    end if
+                    continue for
+                end if
+                entity = ParseRendererNode(child, context)
+                if entity <> invalid
+                    shelf.items.Push(entity)
+                    AddEntityToResult(entity, result)
+                end if
+            end for
+        end if
+
+        if shelf.items.Count() > 0 or title <> ""
+            result.shelves.Push(shelf)
+        end if
+    end function
+
+    function ParseMusicGridRenderer(renderer as object, result as object, context as object) as void
+        title = ParseText(renderer["title"])
+        if title = ""
+            title = ParseText(ObjectUtils.Dig(renderer, ["header", "musicGridHeaderRenderer", "title"]))
+        end if
+
+        shelf = {
+            title: title
+            items: []
+        }
+        token = ExtractContinuationFromRenderer(renderer)
+        if token <> ""
+            shelf["continuation"] = token
+            result["continuation"] = token
+        end if
+
+        contents = renderer["items"]
+        if not IsArray(contents)
+            contents = renderer["contents"]
+        end if
+        if IsArray(contents)
+            for each child in contents
+                entity = ParseRendererNode(child, context)
+                if entity <> invalid
+                    shelf.items.Push(entity)
+                    AddEntityToResult(entity, result)
+                end if
+            end for
+        end if
+
+        if shelf.items.Count() > 0 or title <> ""
+            result.shelves.Push(shelf)
+        end if
+    end function
+
+    function ParseMusicCardShelfRenderer(renderer as object, result as object, context as object) as void
+        title = ParseText(renderer["title"])
+        subtitle = ParseText(renderer["subtitle"])
+        thumbnail = ExtractThumbnail(renderer)
+
+        nav = renderer["navigationEndpoint"]
+        if not IsAssociativeArray(nav)
+            nav = renderer["onTap"]
+        end if
+        if not IsAssociativeArray(nav)
+            nav = ExtractNavFromTitleRuns(renderer["title"])
+        end if
+
+        watchId = ObjectUtils.Dig(nav, ["watchEndpoint", "videoId"])
+        browseId = ObjectUtils.Dig(nav, ["browseEndpoint", "browseId"])
+        pageType = ObjectUtils.Dig(nav, ["browseEndpoint", "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType"])
+        entity = BuildEntity(title, subtitle, thumbnail, watchId, "", browseId, pageType, "", context)
+        AddEntityToResult(entity, result)
+
+        contents = renderer["contents"]
+        if IsArray(contents)
+            for each child in contents
+                entity = ParseRendererNode(child, context)
+                AddEntityToResult(entity, result)
+            end for
+        end if
+    end function
+
+    function ParseRendererNode(node as dynamic, context as object) as dynamic
+        if not IsAssociativeArray(node)
+            return invalid
+        end if
+        if node.DoesExist("musicResponsiveListItemRenderer") and IsAssociativeArray(node["musicResponsiveListItemRenderer"])
+            return ParseMusicResponsiveListItem(node["musicResponsiveListItemRenderer"], context)
+        end if
+        if node.DoesExist("musicTwoRowItemRenderer") and IsAssociativeArray(node["musicTwoRowItemRenderer"])
+            return ParseMusicTwoRowItem(node["musicTwoRowItemRenderer"], context)
+        end if
+        return invalid
+    end function
+
+    function ParseMusicResponsiveListItem(renderer as object, context as object) as dynamic
+        if not IsAssociativeArray(renderer)
+            return invalid
+        end if
+
+        flexTexts = []
+        for each col in ValidArray(renderer["flexColumns"])
+            text = ParseText(ObjectUtils.Dig(col, ["musicResponsiveListItemFlexColumnRenderer", "text"]))
+            flexTexts.Push(text)
+        end for
+        if flexTexts.Count() = 0
+            return invalid
+        end if
+
+        title = flexTexts[0]
+        subtitle = ""
+        if flexTexts.Count() > 1
+            subtitle = flexTexts[1]
+        end if
+
+        durationText = ""
+        for each col in ValidArray(renderer["fixedColumns"])
+            text = ParseText(ObjectUtils.Dig(col, ["musicResponsiveListItemFixedColumnRenderer", "text"]))
+            if text <> "" and DurationToSeconds(text) > 0
+                durationText = text
+                exit for
+            end if
+        end for
+        if durationText = "" and flexTexts.Count() > 2
+            lastText = flexTexts[flexTexts.Count() - 1]
+            if DurationToSeconds(lastText) > 0
+                durationText = lastText
+            end if
+        end if
+
+        thumbnail = ExtractThumbnail(renderer)
+
+        nav = renderer["navigationEndpoint"]
+        if not IsAssociativeArray(nav)
+            nav = ExtractNavFromTitleRuns(ObjectUtils.Dig(renderer, ["flexColumns", 0, "musicResponsiveListItemFlexColumnRenderer", "text"]))
+        end if
+        if not IsAssociativeArray(nav)
+            nav = renderer["onTap"]
+        end if
+
+        watchId = ObjectUtils.Dig(nav, ["watchEndpoint", "videoId"])
+        if StringUtils.IsNullOrEmpty(ValidString(watchId))
+            overlayWatch = ObjectUtils.Dig(renderer, ["overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint", "watchEndpoint", "videoId"])
+            if IsString(overlayWatch) and overlayWatch <> ""
+                watchId = overlayWatch
+            end if
+        end if
+        browseId = ObjectUtils.Dig(nav, ["browseEndpoint", "browseId"])
+        pageType = ObjectUtils.Dig(nav, ["browseEndpoint", "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType"])
+        pidVideoId = ObjectUtils.Dig(renderer, ["playlistItemData", "videoId"])
+
+        return BuildEntity(title, subtitle, thumbnail, watchId, pidVideoId, browseId, pageType, durationText, context)
+    end function
+
+    function ParseMusicTwoRowItem(renderer as object, context as object) as dynamic
+        if not IsAssociativeArray(renderer)
+            return invalid
+        end if
+        title = ParseText(renderer["title"])
+        subtitle = ParseText(renderer["subtitle"])
+        thumbnail = ExtractThumbnail(renderer)
+
+        nav = renderer["navigationEndpoint"]
+        if not IsAssociativeArray(nav)
+            nav = ExtractNavFromTitleRuns(renderer["title"])
+        end if
+        if not IsAssociativeArray(nav)
+            nav = renderer["onTap"]
+        end if
+
+        watchId = ObjectUtils.Dig(nav, ["watchEndpoint", "videoId"])
+        browseId = ObjectUtils.Dig(nav, ["browseEndpoint", "browseId"])
+        pageType = ObjectUtils.Dig(nav, ["browseEndpoint", "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType"])
+        return BuildEntity(title, subtitle, thumbnail, watchId, "", browseId, pageType, "", context)
+    end function
+
+    function BuildEntity(title as string, subtitle as string, thumbnail as string, watchVideoId as dynamic, playlistVideoId as dynamic, browseId as dynamic, pageType as dynamic, durationText as string, context as dynamic) as dynamic
+        if title = ""
+            return invalid
+        end if
+
+        parts = ParseSubtitleParts(subtitle)
+        typeLabel = ""
+        if parts.Count() > 0
+            typeLabel = LCase(parts[0])
+        end if
+
+        ' YouTube Music returns podcast episodes alongside music. They are not music tracks.
+        if typeLabel = "episode"
+            return invalid
+        end if
+
+        videoId = ValidString(watchVideoId)
+        if videoId <> ""
+            return BuildTrackEntity(title, subtitle, thumbnail, videoId, durationText, context)
+        end if
+
+        browse = ValidString(browseId)
+        if browse <> ""
+            pageTypeUpper = UCase(ValidString(pageType))
+            entityType = ClassifyBrowseEntity(browse, pageTypeUpper, typeLabel)
+            if entityType = "album"
+                return BuildAlbumEntity(title, browse, parts, thumbnail)
+            else if entityType = "artist"
+                return BuildArtistEntity(title, browse, parts, thumbnail)
+            else if entityType = "playlist"
+                return BuildPlaylistEntity(title, browse, parts, thumbnail)
+            end if
+        end if
+
+        pidVideoId = ValidString(playlistVideoId)
+        if pidVideoId <> ""
+            return BuildTrackEntity(title, subtitle, thumbnail, pidVideoId, durationText, context)
+        end if
+
+        return invalid
+    end function
+
+    function ClassifyBrowseEntity(browseId as string, pageTypeUpper as string, typeLabel as string) as string
+        if pageTypeUpper = "MUSIC_PAGE_TYPE_ALBUM" or pageTypeUpper = "MUSIC_PAGE_TYPE_AUDIOBOOK" or pageTypeUpper = "MUSIC_PAGE_TYPE_AUDIOBOOK_RELEASE"
+            return "album"
+        end if
+        if pageTypeUpper = "MUSIC_PAGE_TYPE_ARTIST" or pageTypeUpper = "MUSIC_PAGE_TYPE_LIBRARY_ARTIST" or pageTypeUpper = "MUSIC_PAGE_TYPE_USER_CHANNEL"
+            return "artist"
+        end if
+        if pageTypeUpper = "MUSIC_PAGE_TYPE_PLAYLIST" or pageTypeUpper = "MUSIC_PAGE_TYPE_PODCAST" or pageTypeUpper = "MUSIC_PAGE_TYPE_ALBUM_PLAYLIST"
+            return "playlist"
+        end if
+
+        if browseId.StartsWith("MPREb_") or browseId.StartsWith("MPRE")
+            return "album"
+        end if
+        if browseId.StartsWith("VL") or browseId.StartsWith("PL") or browseId.StartsWith("RD") or browseId.StartsWith("OLAK5uy_")
+            return "playlist"
+        end if
+        if browseId.StartsWith("UC")
+            return "artist"
+        end if
+        if typeLabel = "album" or typeLabel = "single" or typeLabel = "ep"
+            return "album"
+        end if
+        if typeLabel = "artist" or typeLabel = "profile"
+            return "artist"
+        end if
+        if typeLabel = "playlist" or typeLabel = "podcast" or typeLabel = "mix"
+            return "playlist"
+        end if
+        return ""
+    end function
+
+    function BuildTrackEntity(title as string, subtitle as string, thumbnail as string, videoId as string, durationText as string, context as dynamic) as object
+        parts = ParseSubtitleParts(subtitle)
+        artist = ""
+        album = ""
+        if parts.Count() > 0
+            firstLower = LCase(parts[0])
+            if firstLower = "song" or firstLower = "video" or firstLower = "track"
+                if parts.Count() > 1
+                    artist = parts[1]
+                end if
+                if parts.Count() > 2
+                    album = parts[2]
+                end if
+            else if parts.Count() = 1
+                artist = parts[0]
+            else
+                artist = parts[0]
+                album = parts[1]
+            end if
+        end if
+
+        if IsAssociativeArray(context)
+            if album = ""
+                album = ValidString(context["album"])
+            end if
+            if artist = ""
+                artist = ValidString(context["artist"])
+            end if
+            if thumbnail = ""
+                thumbnail = ValidString(context["thumbnail"])
+            end if
+        end if
+
+        return {
+            type: "track"
+            videoId: videoId
+            title: title
+            artist: artist
+            album: album
+            durationText: durationText
+            durationSeconds: DurationToSeconds(durationText)
+            thumbnail: thumbnail
+        }
+    end function
+
+    function BuildAlbumEntity(title as string, browseId as string, parts as object, thumbnail as string) as object
+        artist = ""
+        year = ""
+        for i = 1 to parts.Count() - 1
+            part = parts[i]
+            if IsYearString(part)
+                if year = ""
+                    year = part
+                end if
+            else if not LooksLikeCountLabel(part) and artist = ""
+                artist = part
+            end if
+        end for
+        return {
+            type: "album"
+            browseId: browseId
+            title: title
+            artist: artist
+            year: year
+            thumbnail: thumbnail
+            itemCount: ParseCountFromParts(parts)
+        }
+    end function
+
+    function BuildArtistEntity(title as string, browseId as string, parts as object, thumbnail as string) as object
+        subtitle = "Artist"
+        if parts.Count() > 0
+            subtitle = parts[0]
+        end if
+        return {
+            type: "artist"
+            browseId: browseId
+            title: title
+            subtitle: subtitle
+            thumbnail: thumbnail
+        }
+    end function
+
+    function BuildPlaylistEntity(title as string, browseId as string, parts as object, thumbnail as string) as object
+        author = ""
+        if parts.Count() > 1
+            author = parts[1]
+        end if
+        return {
+            type: "playlist"
+            browseId: browseId
+            playlistId: PlaylistIdFromBrowseId(browseId)
+            title: title
+            author: author
+            thumbnail: thumbnail
+            itemCount: ParseCountFromParts(parts)
+        }
+    end function
+
+    function PlaylistIdFromBrowseId(browseId as string) as string
+        if browseId.StartsWith("VL")
+            return browseId.Mid(2)
+        end if
+        return browseId
+    end function
+
+    function ParseHeader(payload as dynamic) as object
+        header = {
+            title: ""
+            subtitle: ""
+            artist: ""
+            year: ""
+            itemCount: 0
+            thumbnail: ""
+            typeLabel: ""
+        }
+        if not IsAssociativeArray(payload)
+            return header
+        end if
+
+        secondSubtitle = ""
+        renderer = FindHeaderRenderer(payload["contents"], 0)
+        if IsAssociativeArray(renderer)
+            renderer = UnwrapHeaderRenderer(renderer)
+            header.title = ParseText(renderer["title"])
+            if header.title = ""
+                header.title = ParseText(renderer["titleText"])
+            end if
+            header.subtitle = ParseText(renderer["subtitle"])
+            if header.subtitle = ""
+                header.subtitle = ParseText(renderer["subtitleText"])
+            end if
+            header.artist = ParseText(renderer["straplineTextOne"])
+            if header.artist = ""
+                header.artist = ParseText(renderer["straplineText"])
+            end if
+            if header.artist = ""
+                header.artist = ParseText(renderer["ownerText"])
+            end if
+            secondSubtitle = ParseText(renderer["secondSubtitle"])
+            header.thumbnail = ExtractThumbnail(renderer)
+        end if
+
+        micro = ObjectUtils.Dig(payload, ["microformat", "microformatDataRenderer"])
+        if IsAssociativeArray(micro)
+            if header.title = ""
+                header.title = ValidString(micro["title"])
+            end if
+            if header.subtitle = ""
+                header.subtitle = ValidString(micro["description"])
+            end if
+            if header.thumbnail = ""
+                header.thumbnail = PickThumbnailUrl(ObjectUtils.Dig(micro, ["thumbnail", "thumbnails"]))
+            end if
+        end if
+
+        parts = ParseSubtitleParts(header.subtitle)
+        if parts.Count() > 0
+            header.typeLabel = LCase(parts[0])
+        end if
+
+        if header.artist = ""
+            for i = 1 to parts.Count() - 1
+                part = parts[i]
+                if not IsYearString(part) and not LooksLikeCountLabel(part)
+                    header.artist = part
+                    exit for
+                end if
+            end for
+        end if
+
+        for each part in parts
+            if IsYearString(part) and header.year = ""
+                header.year = part
+            end if
+        end for
+
+        count = ParseCountFromParts(parts)
+        if count = 0 and secondSubtitle <> ""
+            count = ParseLeadingInt(secondSubtitle, 0)
+        end if
+        header.itemCount = count
+        return header
+    end function
+
+    function FindHeaderRenderer(node as dynamic, depth as integer) as dynamic
+        if node = invalid or depth > 24
+            return invalid
+        end if
+        if IsArray(node)
+            for each item in node
+                res = FindHeaderRenderer(item, depth + 1)
+                if res <> invalid
+                    return res
+                end if
+            end for
+            return invalid
+        end if
+        if not IsAssociativeArray(node)
+            return invalid
+        end if
+
+        headerKeys = [
+            "musicResponsiveHeaderRenderer"
+            "musicDetailHeaderRenderer"
+            "musicEditablePlaylistDetailHeaderRenderer"
+            "musicVisualHeaderRenderer"
+            "musicImmersiveHeaderRenderer"
+        ]
+        for each key in headerKeys
+            if node.DoesExist(key) and IsAssociativeArray(node[key])
+                return node[key]
+            end if
+        end for
+
+        searchKeys = [
+            "contents"
+            "tabs"
+            "tabRenderer"
+            "content"
+            "sectionListRenderer"
+            "itemSectionRenderer"
+            "twoColumnBrowseResultsRenderer"
+            "singleColumnBrowseResultsRenderer"
+            "header"
+        ]
+        for each key in searchKeys
+            if node.DoesExist(key)
+                child = node[key]
+                if IsAssociativeArray(child) or IsArray(child)
+                    res = FindHeaderRenderer(child, depth + 1)
+                    if res <> invalid
+                        return res
+                    end if
+                end if
+            end if
+        end for
+        return invalid
+    end function
+
+    function UnwrapHeaderRenderer(renderer as dynamic) as dynamic
+        current = renderer
+        for i = 0 to 2
+            if not IsAssociativeArray(current)
+                return current
+            end if
+            if current.DoesExist("title") or current.DoesExist("titleText")
+                return current
+            end if
+            if not current.DoesExist("header")
+                return current
+            end if
+            inner = current["header"]
+            if not IsAssociativeArray(inner)
+                return current
+            end if
+            if inner.DoesExist("musicResponsiveHeaderRenderer") and IsAssociativeArray(inner["musicResponsiveHeaderRenderer"])
+                current = inner["musicResponsiveHeaderRenderer"]
+            else if inner.DoesExist("musicDetailHeaderRenderer") and IsAssociativeArray(inner["musicDetailHeaderRenderer"])
+                current = inner["musicDetailHeaderRenderer"]
+            else
+                current = inner
+            end if
+        end for
+        return current
+    end function
+
+    function DetermineBrowseKind(browseId as string, header as object, payload as dynamic) as string
+        id = ValidString(browseId)
+        if id.StartsWith("MPREb_") or id.StartsWith("MPRE")
+            return "album"
+        end if
+        if id.StartsWith("VL") or id.StartsWith("PL") or id.StartsWith("RD") or id.StartsWith("OLAK5uy_")
+            return "playlist"
+        end if
+        if id.StartsWith("UC")
+            return "artist"
+        end if
+        if id.StartsWith("FEmusic_")
+            return "home"
+        end if
+
+        typeLabel = ValidString(header.typeLabel)
+        if typeLabel = "album" or typeLabel = "single" or typeLabel = "ep"
+            return "album"
+        end if
+        if typeLabel = "artist" or typeLabel = "profile"
+            return "artist"
+        end if
+        if typeLabel = "playlist" or typeLabel = "podcast"
+            return "playlist"
+        end if
+
+        ogType = ValidString(ObjectUtils.Dig(payload, ["microformat", "microformatDataRenderer", "ogType"]))
+        if ogType = "music.album" or ogType = "music.song"
+            return "album"
+        end if
+        if ogType = "music.playlist"
+            return "playlist"
+        end if
+        if ogType = "music.artist"
+            return "artist"
+        end if
+        return "generic"
+    end function
+
+    function BuildHeaderAlbum(header as object, browseId as string) as object
+        return {
+            type: "album"
+            browseId: browseId
+            title: ValidString(header.title)
+            artist: ValidString(header.artist)
+            year: ValidString(header.year)
+            thumbnail: ValidString(header.thumbnail)
+            itemCount: ValidInt(header.itemCount)
+        }
+    end function
+
+    function BuildHeaderPlaylist(header as object, browseId as string) as object
+        return {
+            type: "playlist"
+            browseId: browseId
+            playlistId: PlaylistIdFromBrowseId(browseId)
+            title: ValidString(header.title)
+            author: ValidString(header.artist)
+            thumbnail: ValidString(header.thumbnail)
+            itemCount: ValidInt(header.itemCount)
+        }
+    end function
+
+    function CollectYouTubeRenderers(node as dynamic, result as object, depth as integer) as void
+        if node = invalid or depth > 30
+            return
+        end if
+        if IsArray(node)
+            for each item in node
+                CollectYouTubeRenderers(item, result, depth + 1)
+            end for
+            return
+        end if
+        if not IsAssociativeArray(node)
+            return
+        end if
+
+        if node.DoesExist("videoRenderer") and IsAssociativeArray(node["videoRenderer"])
+            track = ParseVideoRenderer(node["videoRenderer"])
+            if track <> invalid
+                result.tracks.Push(track)
+            end if
+            return
+        end if
+        if node.DoesExist("messageRenderer")
+            message = ParseText(ObjectUtils.Dig(node, ["messageRenderer", "text"]))
+            AddError(result, message)
+            return
+        end if
+        if node.DoesExist("continuationItemRenderer")
+            token = ExtractContinuationFromNode(node)
+            if token <> ""
+                result["continuation"] = token
+            end if
+            return
+        end if
+        if node.DoesExist("continuationCommand")
+            token = ObjectUtils.Dig(node, ["continuationCommand", "token"])
+            if IsString(token) and token <> ""
+                result["continuation"] = token
+            end if
+        end if
+
+        for each key in node
+            if key = "responseContext" or key = "header" or key = "topbar" or key = "menu" or key = "buttons" or key = "trackingParams"
+                continue for
+            end if
+            child = node[key]
+            if IsAssociativeArray(child) or IsArray(child)
+                CollectYouTubeRenderers(child, result, depth + 1)
+            end if
+        end for
+    end function
+
+    function ParseVideoRenderer(renderer as object) as dynamic
+        if not IsAssociativeArray(renderer)
+            return invalid
+        end if
+        videoId = ValidString(renderer["videoId"])
+        if videoId = ""
+            return invalid
+        end if
+        title = ParseText(renderer["title"])
+        artist = ParseText(renderer["ownerText"])
+        if artist = ""
+            artist = ParseText(renderer["longBylineText"])
+        end if
+        if artist = ""
+            artist = ParseText(renderer["shortBylineText"])
+        end if
+        durationText = ParseText(renderer["lengthText"])
+        thumbnail = PickThumbnailUrl(ObjectUtils.Dig(renderer, ["thumbnail", "thumbnails"]))
+
+        track = {
+            type: "track"
+            videoId: videoId
+            title: title
+            artist: artist
+            album: ""
+            durationText: durationText
+            durationSeconds: DurationToSeconds(durationText)
+            thumbnail: thumbnail
+        }
+        viewCountText = ParseText(renderer["viewCountText"])
+        if viewCountText = ""
+            viewCountText = ParseText(renderer["shortViewCountText"])
+        end if
+        if viewCountText <> ""
+            track["viewCountText"] = viewCountText
+        end if
+        publishedTimeText = ParseText(renderer["publishedTimeText"])
+        if publishedTimeText <> ""
+            track["publishedTimeText"] = publishedTimeText
+        end if
+        return track
+    end function
+
+    function ExtractContinuationFromNode(node as dynamic) as string
+        if not IsAssociativeArray(node)
+            return ""
+        end if
+        token = ObjectUtils.Dig(node, ["continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token"])
+        if IsString(token) and token <> ""
+            return token
+        end if
+        token = ObjectUtils.Dig(node, ["continuationItemRenderer", "button", "buttonRenderer", "command", "continuationCommand", "token"])
+        if IsString(token) and token <> ""
+            return token
+        end if
+        token = ObjectUtils.Dig(node, ["continuationCommand", "token"])
+        if IsString(token) and token <> ""
+            return token
+        end if
+        return ""
+    end function
+
+    function ExtractContinuationFromRenderer(renderer as dynamic) as string
+        if not IsAssociativeArray(renderer)
+            return ""
+        end if
+        token = ObjectUtils.Dig(renderer, ["continuations", 0, "nextContinuationData", "continuation"])
+        if IsString(token) and token <> ""
+            return token
+        end if
+        token = ObjectUtils.Dig(renderer, ["continuations", 0, "nextRadioContinuationData", "continuation"])
+        if IsString(token) and token <> ""
+            return token
+        end if
+        return ExtractContinuationFromNode(renderer)
+    end function
+
+    function ExtractNavFromTitleRuns(titleNode as dynamic) as dynamic
+        if not IsAssociativeArray(titleNode)
+            return invalid
+        end if
+        runs = titleNode["runs"]
+        if not IsArray(runs)
+            return invalid
+        end if
+        for each _run in runs
+            if IsAssociativeArray(_run)
+                nav = _run["navigationEndpoint"]
+                if IsAssociativeArray(nav)
+                    return nav
+                end if
+            end if
+        end for
+        return invalid
+    end function
+
+    function ExtractThumbnail(node as dynamic) as string
+        if not IsAssociativeArray(node)
+            return ""
+        end if
+        thumbnails = ObjectUtils.Dig(node, ["thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"])
+        if not IsArray(thumbnails)
+            thumbnails = ObjectUtils.Dig(node, ["thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails"])
+        end if
+        if not IsArray(thumbnails)
+            thumbnails = ObjectUtils.Dig(node, ["thumbnail", "thumbnails"])
+        end if
+        if not IsArray(thumbnails)
+            thumbnails = ObjectUtils.Dig(node, ["thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"])
+        end if
+        return PickThumbnailUrl(thumbnails)
+    end function
+
+    function PickThumbnailUrl(thumbnails as dynamic) as string
+        if not IsArray(thumbnails)
+            return ""
+        end if
+        selected = ""
+        bestWidth = -1
+        for each thumb in thumbnails
+            if not IsAssociativeArray(thumb)
+                continue for
+            end if
+            url = ValidString(thumb["url"])
+            if url = ""
+                continue for
+            end if
+            width = ValidInt(thumb["width"])
+            if width >= bestWidth
+                bestWidth = width
+                selected = url
+            end if
+        end for
+        return selected
+    end function
+
+    function AddEntityToResult(entity as dynamic, result as object) as void
+        if not IsAssociativeArray(entity)
+            return
+        end if
+        entityType = ValidString(entity["type"])
+        if entityType = "track"
+            result.tracks.Push(entity)
+        else if entityType = "album"
+            result.albums.Push(entity)
+        else if entityType = "artist"
+            result.artists.Push(entity)
+        else if entityType = "playlist"
+            result.playlists.Push(entity)
+        end if
+    end function
+
+    function ParseSubtitleParts(subtitle as string) as object
+        parts = []
+        if StringUtils.IsNullOrEmpty(subtitle)
+            return parts
+        end if
+        segments = subtitle.Split(" • ")
+        for each segment in segments
+            trimmed = segment.Trim()
+            if trimmed <> ""
+                parts.Push(trimmed)
+            end if
+        end for
+        return parts
+    end function
+
+    function IsYearString(text as string) as boolean
+        trimmed = text.Trim()
+        if trimmed.Len() <> 4
+            return false
+        end if
+        return ParseExactInt(trimmed, -1) >= 0
+    end function
+
+    function LooksLikeCountLabel(text as string) as boolean
+        lower = LCase(text)
+        return lower.InStr("song") <> -1 or lower.InStr("track") <> -1 or lower.InStr("episode") <> -1 or lower.InStr("video") <> -1
+    end function
+
+    function ParseCountFromParts(parts as object) as integer
+        if not IsArray(parts)
+            return 0
+        end if
+        for each part in parts
+            if LooksLikeCountLabel(ValidString(part))
+                count = ParseLeadingInt(part, 0)
+                if count > 0
+                    return count
+                end if
+            end if
+        end for
+        return 0
+    end function
+
+    function ParseLeadingInt(text as dynamic, fallback = 0 as integer) as integer
+        s = ValidString(text).Trim()
+        if s = ""
+            return fallback
+        end if
+        value = 0
+        digits = 0
+        for i = 0 to s.Len() - 1
+            idx = "0123456789".InStr(s.Mid(i, 1))
+            if idx = 0
+                if digits > 0
+                    exit for
+                end if
+                return fallback
+            end if
+            value = value * 10 + (idx - 1)
+            digits += 1
+        end for
+        if digits = 0
+            return fallback
+        end if
+        return value
+    end function
+
+    function ParseExactInt(text as dynamic, fallback = 0 as integer) as integer
+        s = ValidString(text).Trim()
+        if s = ""
+            return fallback
+        end if
+        value = 0
+        for i = 0 to s.Len() - 1
+            idx = "0123456789".InStr(s.Mid(i, 1))
+            if idx = 0
+                return fallback
+            end if
+            value = value * 10 + (idx - 1)
+        end for
+        return value
+    end function
+
+    function ParseText(data as dynamic) as string
+        if IsString(data)
+            return data
+        end if
+        if not IsAssociativeArray(data)
+            return ""
+        end if
+        if data.DoesExist("simpleText") and IsString(data["simpleText"])
+            return data["simpleText"]
+        end if
+        runs = data["runs"]
+        if IsArray(runs)
+            text = ""
+            for each _run in runs
+                if IsAssociativeArray(_run) and IsString(_run["text"])
+                    text += _run["text"]
+                end if
+            end for
+            return text
+        end if
+        return ""
+    end function
+
+end namespace

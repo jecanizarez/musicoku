@@ -1,0 +1,151 @@
+import "pkg:/components/Services/Innertube/MusicParser.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace Tests
+
+    @suite
+    class MusicParserTests extends Rooibos.BaseTestSuite
+
+        function LoadFixture(name as string) as dynamic
+            text = ReadAsciiFile("pkg:/components/Services/MusicCatalog/tests/fixtures/" + name)
+            return StringUtils.ParseJsonSafe(text)
+        end function
+
+        @describe("InnertubeMusicParser duration helpers")
+
+        @it("converts mm:ss and hh:mm:ss to seconds")
+        function _()
+            m.assertEqual(InnertubeMusicParser.DurationToSeconds("3:04"), 184)
+            m.assertEqual(InnertubeMusicParser.DurationSeconds("1:02:03"), 3723)
+            m.assertEqual(InnertubeMusicParser.ParseDurationSeconds("0:45"), 45)
+            m.assertEqual(InnertubeMusicParser.DurationToSeconds(""), 0)
+            m.assertEqual(InnertubeMusicParser.DurationToSeconds(invalid), 0)
+        end function
+
+        @describe("InnertubeMusicParser WEB_REMIX responses")
+
+        @it("parses a music search response into albums, artists and playlists")
+        function _()
+            payload = m.LoadFixture("music_search_webremix.json")
+            m.assertNotInvalid(payload)
+            result = InnertubeMusicParser.ParseSearchResponse(payload)
+            m.assertTrue(IsArray(result.tracks))
+            m.assertTrue(result.albums.Count() >= 1)
+            m.assertTrue(result.artists.Count() >= 1)
+            m.assertTrue(result.playlists.Count() >= 1)
+
+            foundAlbum = false
+            for each album in result.albums
+                m.assertEqual(album.type, "album")
+                if album.browseId = "MPREb_NMmY1n1NJFS"
+                    foundAlbum = true
+                    m.assertEqual(album.title, "Un Verano Sin Ti")
+                    m.assertEqual(album.artist, "Bad Bunny")
+                    m.assertEqual(album.year, "2022")
+                end if
+            end for
+            m.assertTrue(foundAlbum, "found Un Verano Sin Ti album")
+
+            foundArtist = false
+            for each artist in result.artists
+                if artist.browseId = "UCiY3z8HAGD6BlSNKVn2kSvQ" and artist.title = "Bad Bunny"
+                    foundArtist = true
+                end if
+            end for
+            m.assertTrue(foundArtist, "found Bad Bunny top-result artist")
+
+            foundPlaylist = false
+            for each playlist in result.playlists
+                if playlist.browseId = "VLRDCLAK5uy_lM94XXowHJpx6zExfintoS34TTV321rdI"
+                    foundPlaylist = true
+                    m.assertEqual(playlist.playlistId, "RDCLAK5uy_lM94XXowHJpx6zExfintoS34TTV321rdI")
+                    m.assertEqual(playlist.title, "Calentura")
+                    m.assertEqual(playlist.itemCount, 80)
+                end if
+            end for
+            m.assertTrue(foundPlaylist, "found playlist with VL-prefixed browseId")
+        end function
+
+        @it("parses an album browse response with playlistItemData tracks")
+        function _()
+            payload = m.LoadFixture("music_album_webremix.json")
+            m.assertNotInvalid(payload)
+            result = InnertubeMusicParser.ParseBrowseResponse(payload, "MPREb_tZC7e1H5mfm")
+            m.assertNotInvalid(result.album)
+            m.assertEqual(result.album.browseId, "MPREb_tZC7e1H5mfm")
+            m.assertEqual(result.album.artist, "Bad Bunny")
+            m.assertEqual(result.album.year, "2025")
+            m.assertEqual(result.album.itemCount, 17)
+            m.assertTrue(result.tracks.Count() >= 3)
+
+            firstTrack = result.tracks[0]
+            m.assertEqual(firstTrack.type, "track")
+            m.assertEqual(firstTrack.videoId, "WdSGEvDGZAo")
+            m.assertEqual(firstTrack.title, "NUEVAYoL")
+            m.assertEqual(firstTrack.artist, "Bad Bunny")
+            m.assertEqual(firstTrack.album, "DeBÍ TiRAR MáS FOToS")
+            m.assertEqual(firstTrack.durationText, "3:04")
+            m.assertEqual(firstTrack.durationSeconds, 184)
+            m.assertTrue(firstTrack.thumbnail <> "")
+
+            validVideoIds = 0
+            for each track in result.tracks
+                if track.videoId <> ""
+                    validVideoIds += 1
+                end if
+            end for
+            m.assertTrue(validVideoIds >= 3)
+        end function
+
+        @it("degrades gracefully on messageRenderer responses")
+        function _()
+            searchPayload = m.LoadFixture("music_search_message.json")
+            m.assertNotInvalid(searchPayload)
+            searchResult = InnertubeMusicParser.ParseSearchResponse(searchPayload)
+            m.assertEqual(searchResult.tracks.Count(), 0)
+            m.assertEqual(searchResult.albums.Count(), 0)
+            m.assertEqual(searchResult.artists.Count(), 0)
+            m.assertEqual(searchResult.playlists.Count(), 0)
+            m.assertTrue(searchResult.error.InStr("No results") <> -1)
+
+            browsePayload = m.LoadFixture("music_browse_message.json")
+            m.assertNotInvalid(browsePayload)
+            browseResult = InnertubeMusicParser.ParseBrowseResponse(browsePayload, "FEmusic_home")
+            m.assertEqual(browseResult.shelves.Count(), 0)
+            m.assertTrue(browseResult.error.InStr("Premium") <> -1)
+        end function
+
+        @describe("InnertubeMusicParser YouTube fallback and audio fixture")
+
+        @it("maps videoRenderer items to tracks")
+        function _()
+            payload = m.LoadFixture("youtube_search_fallback.json")
+            m.assertNotInvalid(payload)
+            result = InnertubeMusicParser.ParseYouTubeSearchResponse(payload)
+            m.assertTrue(result.tracks.Count() >= 1)
+            track = result.tracks[0]
+            m.assertEqual(track.type, "track")
+            m.assertEqual(track.videoId, "Cr8K88UcO0s")
+            m.assertTrue(track.title.InStr("Tití Me Preguntó") <> -1)
+            m.assertEqual(track.artist, "Bad Bunny")
+            m.assertEqual(track.durationSeconds, 291)
+            m.assertTrue(track.thumbnail <> "")
+            m.assertTrue(result.DoesExist("continuation"))
+            m.assertTrue(result.continuation <> "")
+        end function
+
+        @it("parses audio-only adaptive formats from a player response")
+        function _()
+            payload = m.LoadFixture("music_player_audio.json")
+            m.assertNotInvalid(payload)
+            formats = InnertubeMusicParser.ParseAudioFormats(payload)
+            m.assertTrue(formats.Count() >= 1)
+            for each format in formats
+                m.assertTrue(format.mimeType.StartsWith("audio/"))
+            end for
+        end function
+
+    end class
+
+end namespace
