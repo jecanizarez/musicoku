@@ -1,31 +1,17 @@
 <script lang="ts">
-  import PlayletLogoDark from "assets/logo-dark.svg.svelte";
-  import PlayletLogoLight from "assets/logo-light.svg.svelte";
   import { ExternalControlProtocol } from "lib/Api/ExternalControlProtocol";
-  import { appThemeStore, playletStateStore } from "lib/Stores";
+  import { playletStateStore } from "lib/Stores";
   import ThemeSelect from "lib/ThemeToggle.svelte";
-  import ProfilesDialog from "./ProfilesDialog.svelte";
-  import ProfileAvatar from "./ProfileAvatar.svelte";
 
-  let profilesDialog;
-  let version;
-  let currentProfile;
+  let version = "";
   let appId = "693751";
 
   playletStateStore.subscribe((value) => {
     version = getAppVersion(value);
     if (value?.app?.id) {
-      appId = value?.app?.id;
+      appId = value.app.id;
     }
-    let profiles = value?.profiles?.profiles ?? [];
-    currentProfile = profiles.find(
-      (p) => p.id === value?.profiles?.currentProfile
-    );
   });
-
-  const showProfilesDialog = () => {
-    profilesDialog.show();
-  };
 
   function getAppVersion(playletState) {
     let version = playletState?.app?.lib_version ?? "";
@@ -52,36 +38,24 @@
   }
 </script>
 
-<div class="bg-base-100 sticky top-0 z-40 flex items-center min-w-0 px-2 h-16">
-  <div class="flex flex-col items-center justify-center min-w-0 mr-2">
-    <button on:click={() => ExternalControlProtocol.launchApp(appId)}>
-      {#if $appThemeStore === "dark"}
-        <PlayletLogoDark />
-      {:else}
-        <PlayletLogoLight />
-      {/if}
-    </button>
-    <div class="text-xs brightness-75">{version}</div>
-  </div>
+<div
+  class="bg-base-100 sticky top-0 z-40 flex items-center min-w-0 px-3 h-16 border-b border-base-300"
+>
+  <button
+    class="flex flex-col items-start justify-center min-w-0 leading-none"
+    title="Abrir Musicoku en la TV"
+    on:click={() => ExternalControlProtocol.launchApp(appId)}
+  >
+    <span class="text-2xl font-black tracking-tight text-primary">Musicoku</span>
+    <span class="text-[0.65rem] uppercase tracking-[0.25em] opacity-70"
+      >Remote</span
+    >
+  </button>
+  {#if version}
+    <div class="text-xs brightness-75 ml-3">{version}</div>
+  {/if}
   <div class="flex-1"></div>
   <div class="flex items-center min-w-0">
     <ThemeSelect />
-    {#if currentProfile && currentProfile.username}
-      <button
-        class="badge badge-outline min-w-0 max-w-[12rem] overflow-hidden whitespace-nowrap truncate cursor-pointer"
-        title={currentProfile.username}
-        on:click={showProfilesDialog}
-      >
-        <span class="truncate">{currentProfile.username} </span>
-      </button>
-    {/if}
-    <button
-      on:click={showProfilesDialog}
-      class="btn btn-ghost btn-circle overflow-hidden w-12 h-12"
-    >
-      <ProfileAvatar profile={currentProfile} navbar={true} />
-    </button>
   </div>
 </div>
-
-<ProfilesDialog bind:this={profilesDialog} />

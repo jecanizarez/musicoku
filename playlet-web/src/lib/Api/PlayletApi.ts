@@ -15,6 +15,16 @@ export class PlayletApi {
         return await response.json();
     }
 
+    static async searchMusic(query: string) {
+        const response = await fetch(`${PlayletApi.host()}/api/music/search?q=${encodeURIComponent(query)}`);
+        return await response.json();
+    }
+
+    static async getQueue() {
+        const response = await fetch(`${PlayletApi.host()}/api/queue`);
+        return await response.json();
+    }
+
     static async getLocale(locale: string) {
         const response = await fetch(`${PlayletApi.host()}/locale/${locale}/translations.ts`);
         return await response.text();

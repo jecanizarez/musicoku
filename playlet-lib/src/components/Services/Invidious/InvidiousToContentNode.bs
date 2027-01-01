@@ -49,6 +49,7 @@ namespace InvidiousContent
         SetIfExists(node, "timestamp", item, "timestamp")
         SetIfExists(node, "id", item, "videoId")
         SetIfExists(node, "videoId", item, "videoId")
+        SetIfExists(node, "audioOnly", item, "audioOnly")
         node.viewCountText = VideoGetViewCountText(item)
         SetIfExists(node, "index", item, "index")
         SetIfExists(node, "lines", item, "lines")

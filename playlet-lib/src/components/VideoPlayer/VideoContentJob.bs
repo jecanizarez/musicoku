@@ -25,6 +25,7 @@ function ExecuteJob() as void
     loungeServiceNode = input.loungeService
     playletServerPort = input.playletServerPort
     profilesService = input.profilesService
+    audioOnly = IsAudioOnlyRequest(input, contentNode)
 
     if JobIsCancelled()
         JobCancel()
@@ -131,8 +132,8 @@ function ExecuteJob() as void
         return
     end if
 
-    streamSource = SelectStreamSource(metadata)
-    streamUrls = CreateStreamUrls(streamSource, metadata, videoLoadId, service, preferencesNode, backend, playletServerPort)
+    streamSource = SelectStreamSource(metadata, audioOnly)
+    streamUrls = CreateStreamUrls(streamSource, metadata, videoLoadId, service, preferencesNode, backend, playletServerPort, audioOnly)
     if streamUrls.Count() = 0
         contentNode.addFields({ metadata: metadata, videoLoadId: videoLoadId })
         error = "No playable streams found for this video."
@@ -171,14 +172,18 @@ function ExecuteJob() as void
     ' significantly increase the size of the playlist, making it cropped.
     ' https://github.com/iBicha/playlet/issues/500
     contentNode.ForwardQueryStringParams = false
-    contentNode.addFields({
+    fields = {
         metadata: metadata
         videoLoadId: videoLoadId
         ' StreamUrls is taken
         playletStreamUrls: streamUrls
         playletStreamUrlIndex: 0
         playletStreamSource: streamSource
-    })
+    }
+    if audioOnly
+        fields["audioOnly"] = true
+    end if
+    contentNode.addFields(fields)
 
     firstUrl = streamUrls[0]
     LogDebug("Setting first url:", firstUrl)
@@ -187,11 +192,23 @@ function ExecuteJob() as void
     end if
     contentNode.url = firstUrl
 
-    SetCaptions(metadata, service, contentNode)
+    if not audioOnly
+        SetCaptions(metadata, service, contentNode)
+    end if
 
     if metadata.liveNow = true
         contentNode.Live = true
     end if
+end function
+
+function IsAudioOnlyRequest(input as object, contentNode as object) as boolean
+    if ValidBool(input.audioOnly)
+        return true
+    end if
+    if contentNode <> invalid and contentNode.hasField("audioOnly") and ValidBool(contentNode.audioOnly)
+        return true
+    end if
+    return false
 end function
 
 function GetSessionData(innertubeNode as object, cancellation as object) as object
@@ -270,10 +287,12 @@ function ResolveBackendId(backend as string, service as Invidious.InvidiousServi
     return "invidious"
 end function
 
-function SelectStreamSource(metadata as object) as string
+function SelectStreamSource(metadata as object, audioOnly = false as boolean) as string
     if SupportsDrmDashManifestUrl(metadata)
         return StreamSource.DashUrl
-    else if SupportsDash(metadata)
+    else if audioOnly and SupportsAudioDash(metadata)
+        return StreamSource.AdaptiveFormats
+    else if not audioOnly and SupportsDash(metadata)
         return StreamSource.AdaptiveFormats
     else if SupportsMuxedFormats(metadata)
         return StreamSource.FormatStreams
@@ -283,7 +302,7 @@ function SelectStreamSource(metadata as object) as string
     return StreamSource.None
 end function
 
-function CreateStreamUrls(source as string, metadata as object, videoLoadId as string, service as Invidious.InvidiousService, preferences as object, backend as string, playletServerPort as integer) as object
+function CreateStreamUrls(source as string, metadata as object, videoLoadId as string, service as Invidious.InvidiousService, preferences as object, backend as string, playletServerPort as integer, audioOnly = false as boolean) as object
     instance = service.GetInstance()
     proxyVideos = preferences["invidious.proxy_videos"]
     preferredQuality = preferences["playback.preferred_quality"]
@@ -296,7 +315,7 @@ function CreateStreamUrls(source as string, metadata as object, videoLoadId as s
         })
         streamUrls.push(dashUrl)
     else if source = StreamSource.AdaptiveFormats
-        AddDashUrls(streamUrls, metadata, videoLoadId, preferredQuality, backend, proxyVideos, playletServerPort)
+        AddDashUrls(streamUrls, metadata, videoLoadId, preferredQuality, backend, proxyVideos, playletServerPort, audioOnly)
     else if source = StreamSource.FormatStreams
         for each stream in metadata.formatStreams
             if StringUtils.IsNullOrEmpty(stream.url)
@@ -329,6 +348,31 @@ function SupportsDash(metadata as object) as boolean
     end for
 
     return false
+end function
+
+function SupportsAudioDash(metadata as object) as boolean
+    if not IsArray(metadata.adaptiveFormats) or metadata.adaptiveFormats.Count() = 0
+        return false
+    end if
+
+    for each fmt in metadata.adaptiveFormats
+        if not StringUtils.IsNullOrEmpty(fmt.url) and IsAudioOnlyMetadataFormat(fmt)
+            return true
+        end if
+    end for
+
+    return false
+end function
+
+function IsAudioOnlyMetadataFormat(format as dynamic) as boolean
+    if not IsAssociativeArray(format)
+        return false
+    end if
+    mimeType = ValidString(format.type)
+    if StringUtils.IsNullOrEmpty(mimeType)
+        mimeType = ValidString(format.mimeType)
+    end if
+    return mimeType.StartsWith("audio/")
 end function
 
 function SupportsMuxedFormats(metadata as object) as boolean
@@ -389,20 +433,24 @@ function AddHlsUrls(streamUrls as object, metadata as object, preferredQuality a
     AddUrls(streamUrls, hlsUrl, hlsUrlLocal, hlsUrlFiltered, hlsUrlFilteredLocal, proxyVideos)
 end function
 
-function AddDashUrls(streamUrls as object, metadata as object, videoLoadId as string, preferredQuality as string, backend as string, proxyVideos as string, playletServerPort as integer) as void
+function AddDashUrls(streamUrls as object, metadata as object, videoLoadId as string, preferredQuality as string, backend as string, proxyVideos as string, playletServerPort as integer, audioOnly = false as boolean) as void
     ' Redirect to Playet's local web server, where will will be
     ' dynamically generating the DASH manifest, and filter quality
-    dashUrl = UrlUtils.AppendQueryParams(`http://127.0.0.1:${playletServerPort}/api/dash`, {
+    dashParams = {
         v: metadata.videoId
         "videoLoadId": videoLoadId
-    })
+    }
+    if audioOnly
+        dashParams["audioOnly"] = "true"
+    end if
+    dashUrl = UrlUtils.AppendQueryParams(`http://127.0.0.1:${playletServerPort}/api/dash`, dashParams)
 
     dashUrlLocal = invalid
     dashUrlFiltered = invalid
     dashUrlFilteredLocal = invalid
 
     supportsProxying = backend <> "playlet"
-    hasQuality = not StringUtils.IsNullOrEmpty(preferredQuality) and preferredQuality <> "auto"
+    hasQuality = not audioOnly and not StringUtils.IsNullOrEmpty(preferredQuality) and preferredQuality <> "auto"
 
     if supportsProxying
         dashUrlLocal = UrlUtils.AppendQueryParams(dashUrl, { local: "true" })
