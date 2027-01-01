@@ -26,7 +26,11 @@ namespace Tests
             queueNode = CreateObject("roSGNode", "Node")
             queueNode.addFields({ player: player })
             m.router = new Http.DashRouter({
-                sceneNodes: { videoQueue: queueNode, invidious: invalid, preferences: invalid }
+                sceneNodes: {
+                    videoQueue: queueNode
+                    invidious: { preferences: {} }
+                    preferences: { "playback.disable_auto_dubbed": false }
+                }
                 settings: { Port: 8888 }
             })
         end function

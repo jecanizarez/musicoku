@@ -27,7 +27,7 @@ namespace Tests
             m.assertNotEmpty(values["minor_version"])
             m.assertNotEmpty(values["build_version"])
             m.assertNotEmpty(values["git_commit_sha"])
-            m.assertEqual(values["title"], "PlayletLib")
+            m.assertEqual(values["title"], "MusicokuLib")
             m.assertEqual(values["ui_resolutions"], "hd")
             m.assertEqual(values["uri_resolution_autosub"], "$$RES$$,480p,720p,1080p")
         end function
