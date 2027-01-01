@@ -7,6 +7,7 @@ import "pkg:/components/Web/PlayletWebServer/Middleware/HomeLayoutRouter.bs"
 import "pkg:/components/Web/PlayletWebServer/Middleware/HomeRouter.bs"
 import "pkg:/components/Web/PlayletWebServer/Middleware/InnertubeRouter.bs"
 import "pkg:/components/Web/PlayletWebServer/Middleware/InvidiousRouter.bs"
+import "pkg:/components/Web/PlayletWebServer/Middleware/MusicRouter.bs"
 import "pkg:/components/Web/PlayletWebServer/Middleware/PlayletInvidiousBackendRouter.bs"
 import "pkg:/components/Web/PlayletWebServer/Middleware/PlayletLibUrlsRouter.bs"
 import "pkg:/components/Web/PlayletWebServer/Middleware/PreferencesRouter.bs"
@@ -87,6 +88,7 @@ function SetupRoutes(server as object)
     server.UseRouter(new Http.RegistryRouter())
     server.UseRouter(new Http.PlayletInvidiousBackendRouter(server))
     server.UseRouter(new Http.InnertubeRouter(server))
+    server.UseRouter(new Http.MusicRouter(server))
 
     etags = new Http.EtagUtils()
     server.UseRouter(new Http.HttpStaticFilesRouter("/", "libpkg:/www", etags, { staticFiles: true, staticCompressed: true }))
