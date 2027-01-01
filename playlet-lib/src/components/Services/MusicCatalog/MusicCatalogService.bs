@@ -1,0 +1,271 @@
+import "pkg:/components/Services/Innertube/MusicEndpoint.bs"
+import "pkg:/components/Services/Innertube/MusicParser.bs"
+import "pkg:/components/Services/Innertube/SearchEndpoint.bs"
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace MusicCatalogService
+
+    function Search(query as string, options = invalid as object) as object
+        if StringUtils.IsNullOrEmpty(query)
+            return InnertubeMusicParser.CreateEmptyResult()
+        end if
+
+        parsed = InnertubeMusic.Search(query, options)
+        result = NormalizeSearchResult(parsed)
+        result["tracks"] = MergeTracks(result["tracks"], [])
+        result["source"] = "web_remix"
+
+        hasError = result.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(result["error"]))
+        if hasError or result["tracks"].Count() = 0
+            fallbackRaw = InnertubeMusic.SearchYouTubeFallback(query, options)
+            fallbackTracks = []
+            fallbackError = ""
+            if IsAssociativeArray(fallbackRaw)
+                if fallbackRaw.DoesExist("error") and not fallbackRaw.DoesExist("contents")
+                    fallbackError = ValidString(fallbackRaw["error"])
+                else
+                    fallbackParsed = InnertubeMusicParser.ParseYouTubeSearchResponse(fallbackRaw)
+                    fallbackTracks = ValidArray(fallbackParsed["tracks"])
+                    if fallbackParsed.DoesExist("error")
+                        fallbackError = ValidString(fallbackParsed["error"])
+                    end if
+                end if
+            end if
+
+            if fallbackTracks.Count() > 0
+                result["tracks"] = MergeTracks(result["tracks"], fallbackTracks)
+                result["source"] = "youtube_fallback"
+                if result.DoesExist("error")
+                    result.Delete("error")
+                end if
+            else if fallbackError <> "" and not result.DoesExist("error")
+                result["error"] = fallbackError
+            end if
+        end if
+
+        return result
+    end function
+
+    function GetAlbum(browseId as string, options = invalid as object) as object
+        result = {
+            album: invalid
+            tracks: []
+        }
+        if StringUtils.IsNullOrEmpty(browseId)
+            result["error"] = "Missing album browseId"
+            return result
+        end if
+
+        parsed = InnertubeMusic.Browse(browseId, options)
+        if IsAssociativeArray(parsed)
+            if parsed.DoesExist("album") and IsAssociativeArray(parsed["album"])
+                result["album"] = parsed["album"]
+            end if
+            result["tracks"] = ValidArray(parsed["tracks"])
+            if parsed.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(parsed["error"]))
+                result["error"] = parsed["error"]
+            end if
+            if parsed.DoesExist("continuation") and not StringUtils.IsNullOrEmpty(ValidString(parsed["continuation"]))
+                result["continuation"] = parsed["continuation"]
+            end if
+        else
+            result["error"] = "Invalid response data"
+        end if
+
+        if result["album"] = invalid
+            result["album"] = {
+                type: "album"
+                browseId: browseId
+                title: browseId
+                artist: ""
+                year: ""
+                thumbnail: ""
+                itemCount: 0
+            }
+        end if
+        return result
+    end function
+
+    function GetPlaylist(browseId as string, options = invalid as object) as object
+        result = {
+            tracks: []
+        }
+        if StringUtils.IsNullOrEmpty(browseId)
+            result["error"] = "Missing playlist browseId"
+            return result
+        end if
+
+        targetBrowseId = EnsurePlaylistBrowseId(browseId)
+        parsed = InnertubeMusic.Browse(targetBrowseId, options)
+        if IsAssociativeArray(parsed)
+            if parsed.DoesExist("playlist") and IsAssociativeArray(parsed["playlist"])
+                result["playlist"] = parsed["playlist"]
+            end if
+            result["tracks"] = ValidArray(parsed["tracks"])
+            if parsed.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(parsed["error"]))
+                result["error"] = parsed["error"]
+            end if
+            if parsed.DoesExist("continuation") and not StringUtils.IsNullOrEmpty(ValidString(parsed["continuation"]))
+                result["continuation"] = parsed["continuation"]
+            end if
+        else
+            result["error"] = "Invalid response data"
+        end if
+        return result
+    end function
+
+    function GetArtist(browseId as string, options = invalid as object) as object
+        result = {
+            tracks: []
+            albums: []
+            playlists: []
+            shelves: []
+        }
+        if StringUtils.IsNullOrEmpty(browseId)
+            result["error"] = "Missing artist browseId"
+            return result
+        end if
+
+        parsed = InnertubeMusic.Browse(browseId, options)
+        if IsAssociativeArray(parsed)
+            if parsed.DoesExist("artist") and IsAssociativeArray(parsed["artist"])
+                result["artist"] = parsed["artist"]
+            end if
+            result["tracks"] = ValidArray(parsed["tracks"])
+            result["albums"] = ValidArray(parsed["albums"])
+            result["playlists"] = ValidArray(parsed["playlists"])
+            result["shelves"] = ValidArray(parsed["shelves"])
+            if parsed.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(parsed["error"]))
+                result["error"] = parsed["error"]
+            end if
+            if parsed.DoesExist("continuation") and not StringUtils.IsNullOrEmpty(ValidString(parsed["continuation"]))
+                result["continuation"] = parsed["continuation"]
+            end if
+        else
+            result["error"] = "Invalid response data"
+        end if
+        return result
+    end function
+
+    function GetHome(options = invalid as object) as object
+        result = {
+            shelves: []
+        }
+        parsed = InnertubeMusic.Browse("FEmusic_home", options)
+        if IsAssociativeArray(parsed)
+            result["shelves"] = ValidArray(parsed["shelves"])
+            if parsed.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(parsed["error"]))
+                result["error"] = parsed["error"]
+            end if
+            if parsed.DoesExist("continuation") and not StringUtils.IsNullOrEmpty(ValidString(parsed["continuation"]))
+                result["continuation"] = parsed["continuation"]
+            end if
+        else
+            result["error"] = "Invalid response data"
+        end if
+        return result
+    end function
+
+    function SearchSuggestions(query as string, cancellation = invalid as object) as object
+        if StringUtils.IsNullOrEmpty(query)
+            return {
+                suggestions: []
+            }
+        end if
+
+        result = InnertubeMusic.SearchSuggestions(query, cancellation)
+        if HasSuggestions(result)
+            return {
+                suggestions: result["suggestions"]
+            }
+        end if
+
+        fallback = Innertube.SearchSuggestions(query, cancellation)
+        if HasSuggestions(fallback)
+            return {
+                suggestions: fallback["suggestions"]
+            }
+        end if
+
+        return {
+            suggestions: []
+        }
+    end function
+
+    function HasSuggestions(result as dynamic) as boolean
+        if not IsAssociativeArray(result)
+            return false
+        end if
+        if result.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(result["error"]))
+            return false
+        end if
+        if not result.DoesExist("suggestions") or not IsArray(result["suggestions"])
+            return false
+        end if
+        return result["suggestions"].Count() > 0
+    end function
+
+    function EnsurePlaylistBrowseId(browseId as string) as string
+        id = ValidString(browseId)
+        if id.StartsWith("VL") or id.StartsWith("MPREb_") or id.StartsWith("UC") or id.StartsWith("FEmusic_")
+            return id
+        end if
+        return "VL" + id
+    end function
+
+    function NormalizeSearchResult(parsed as dynamic) as object
+        result = InnertubeMusicParser.CreateEmptyResult()
+        if not IsAssociativeArray(parsed)
+            result["error"] = "Invalid response data"
+            return result
+        end if
+        result["tracks"] = ValidArray(parsed["tracks"])
+        result["albums"] = ValidArray(parsed["albums"])
+        result["artists"] = ValidArray(parsed["artists"])
+        result["playlists"] = ValidArray(parsed["playlists"])
+        result["shelves"] = ValidArray(parsed["shelves"])
+        if parsed.DoesExist("continuation") and not StringUtils.IsNullOrEmpty(ValidString(parsed["continuation"]))
+            result["continuation"] = parsed["continuation"]
+        end if
+        if parsed.DoesExist("error") and not StringUtils.IsNullOrEmpty(ValidString(parsed["error"]))
+            result["error"] = parsed["error"]
+        end if
+        return result
+    end function
+
+    function MergeTracks(existing as dynamic, extra as dynamic) as object
+        merged = []
+        seen = {}
+        existingTracks = ValidArray(existing)
+        extraTracks = ValidArray(extra)
+        for each track in existingTracks
+            if not IsAssociativeArray(track)
+                continue for
+            end if
+            videoId = ValidString(track["videoId"])
+            if videoId <> "" and seen.DoesExist(videoId)
+                continue for
+            end if
+            if videoId <> ""
+                seen[videoId] = true
+            end if
+            merged.Push(track)
+        end for
+        for each track in extraTracks
+            if not IsAssociativeArray(track)
+                continue for
+            end if
+            videoId = ValidString(track["videoId"])
+            if videoId <> "" and seen.DoesExist(videoId)
+                continue for
+            end if
+            if videoId <> ""
+                seen[videoId] = true
+            end if
+            merged.Push(track)
+        end for
+        return merged
+    end function
+
+end namespace
