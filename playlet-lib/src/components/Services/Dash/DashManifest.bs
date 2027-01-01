@@ -46,9 +46,13 @@ class DashManifest
         }
     end function
 
-    function FromVideoMetadata(metadata as object, qualityFilter as object, local as boolean) as string
+    function FromVideoMetadata(metadata as object, qualityFilter as object, local as boolean, audioOnly = false as boolean) as string
         adaptiveFormats = []
         adaptiveFormats.Append(metadata.adaptiveFormats)
+
+        if audioOnly
+            adaptiveFormats = m.FilterAudioAdaptiveFormats(adaptiveFormats)
+        end if
 
         if local and m.invidiousInstance <> Invidious.PLAYLET_BUILT_IN_INSTANCE
             adaptiveFormats = m.ProxyFormatsThroughInvidious(adaptiveFormats)
@@ -60,33 +64,37 @@ class DashManifest
         audioGroups = groupings.audio
         videoGroups = groupings.video
 
-        filteredVideoGroups = m.FilterVideoGroups(videoGroups, qualityFilter)
-        ' The player skips video sets it can't play (webm container, undecodable codec).
-        ' A filter that leaves only such sets - e.g. 2160p-only when the 4K streams are
-        ' VP9/webm - would play audio with no video, so fall back to all streams.
-        if not m.HasPlayableVideoGroup(filteredVideoGroups) and videoGroups.Count() > 0
-            LogWarnNoTelemetry("No playable video streams using quality filter:", qualityFilter, "Falling back to all video streams")
-            filteredVideoGroups = videoGroups
-        end if
+        filteredVideoGroups = []
+        storyboards = []
+        if not audioOnly
+            filteredVideoGroups = m.FilterVideoGroups(videoGroups, qualityFilter)
+            ' The player skips video sets it can't play (webm container, undecodable codec).
+            ' A filter that leaves only such sets - e.g. 2160p-only when the 4K streams are
+            ' VP9/webm - would play audio with no video, so fall back to all streams.
+            if not m.HasPlayableVideoGroup(filteredVideoGroups) and videoGroups.Count() > 0
+                LogWarnNoTelemetry("No playable video streams using quality filter:", qualityFilter, "Falling back to all video streams")
+                filteredVideoGroups = videoGroups
+            end if
 
-        if filteredVideoGroups.Count() = 0
-            lastPlayerResponse = ValidString(ReadAsciiFile("cachefs:/last_player_response.json"))
-            LogTelemetryEvent({
-                level: "error"
-                message: "No video streams found in metadata for Dash."
-                fingerprint: ["No video streams found in metadata for Dash."]
-                attachments: [{
-                    filename: "metadata.json"
-                    content_type: "application/json"
-                    data: FormatJson(metadata)
-                }, {
-                    filename: "last_player_response.json"
-                    content_type: "application/json"
-                    data: lastPlayerResponse
-                }]
-            })
+            if filteredVideoGroups.Count() = 0
+                lastPlayerResponse = ValidString(ReadAsciiFile("cachefs:/last_player_response.json"))
+                LogTelemetryEvent({
+                    level: "error"
+                    message: "No video streams found in metadata for Dash."
+                    fingerprint: ["No video streams found in metadata for Dash."]
+                    attachments: [{
+                        filename: "metadata.json"
+                        content_type: "application/json"
+                        data: FormatJson(metadata)
+                    }, {
+                        filename: "last_player_response.json"
+                        content_type: "application/json"
+                        data: lastPlayerResponse
+                    }]
+                })
+            end if
+            storyboards = metadata.storyboards
         end if
-        storyboards = metadata.storyboards
 
         xml = new XmlObject()
 
@@ -132,8 +140,14 @@ class DashManifest
 
                 id = 0
                 id = m.GenerateAudioAdaptationSets(xml, audioGroups, id, metadata)
-                id = m.GenerateVideoAdaptationSets(xml, filteredVideoGroups, id, metadata)
-                m.GenerateImageAdaptationSets(xml, storyboards, id)
+                if audioOnly
+                    if audioGroups.Count() = 0
+                        xml.Comment(`[ERROR] No audio streams found in metadata for Dash for video: ${metadata.videoId}`)
+                    end if
+                else
+                    id = m.GenerateVideoAdaptationSets(xml, filteredVideoGroups, id, metadata)
+                    m.GenerateImageAdaptationSets(xml, storyboards, id)
+                end if
 
                 xml.End()
             end if
@@ -146,6 +160,28 @@ class DashManifest
             xml.End()
         end if
         return xml.ToXmlString()
+    end function
+
+    ' Audio-only manifests keep only adaptive formats whose mime type starts with audio/.
+    function FilterAudioAdaptiveFormats(formats as object) as object
+        audioFormats = []
+        for each format in formats
+            if m.IsAudioAdaptiveFormat(format)
+                audioFormats.Push(format)
+            end if
+        end for
+        return audioFormats
+    end function
+
+    function IsAudioAdaptiveFormat(format as dynamic) as boolean
+        if not IsAssociativeArray(format)
+            return false
+        end if
+        mimeType = ValidString(format.type)
+        if StringUtils.IsNullOrEmpty(mimeType)
+            mimeType = ValidString(format.mimeType)
+        end if
+        return mimeType.StartsWith("audio/")
     end function
 
     ' The formats with their urls routed through the Invidious instance, as copies: the
