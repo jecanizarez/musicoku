@@ -39,6 +39,23 @@ See `docs/architecture/music-contracts.md`. The canonical shapes are flat associ
 
 Services return these shapes and never SceneGraph nodes; the job/UI boundary converts them to `ContentNode`s.
 
+## Spec-driven development (OpenSpec)
+
+OpenSpec tracks the expected behavior of each capability in `openspec/specs/` and the plans for upcoming behavior changes in `openspec/changes/`. Read the relevant spec before changing catalog, playback, library, remote, or UI behavior, and update specs through an OpenSpec change rather than editing `openspec/specs/` directly (except for correcting documentation drift).
+
+Typical flow for a behavior change on branch `feature/<scope>-<slug>`:
+
+```text
+/openspec-propose "<idea>"     # plan: proposal, spec deltas, design, tasks
+/openspec-apply-change         # implement tasks and tests
+/openspec-archive-change       # sync specs and archive the change
+npm run specs:validate
+```
+
+`openspec/config.yaml` holds the project constraints every artifact must follow (music-only MVP, WEB_REMIX backend, audio-only pipeline, Playlet* internal names, services boundary, ADR requirement). The OpenCode workflow skills live in `.agents/skills/` and are committed to the repository. See `CONTRIBUTING.md` for the Gitflow integration and CI expectations.
+
+OpenSpec CLI 2.5+ requires Node.js 22.20 or newer. Install it with Homebrew (`brew install openspec`) or `npm install -g @fission-ai/openspec@latest`, and keep the CLI on `PATH` ahead of older global installs.
+
 ## Testing
 
 - Parser tests use fixtures captured from `music.youtube.com/youtubei/v1/*` and `/youtubei/v1/player`.
