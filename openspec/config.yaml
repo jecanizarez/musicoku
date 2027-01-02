@@ -1,0 +1,36 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Musicoku is a music-only Roku client forked from Playlet with a Svelte web companion.
+  Write all OpenSpec artifacts (proposal, specs, design, tasks) in English, matching the repository documentation.
+
+  Product and architecture constraints that the code alone may not make obvious:
+  - The MVP is music-only. YouTube Music InnerTube (WEB_REMIX) is the primary catalog backend; regular YouTube InnerTube search is only a fallback. Invidious and video-centric features are out of scope unless a new ADR supersedes this decision.
+  - User-visible branding is Musicoku. Keep internal Playlet* identifiers and package/directory names unchanged (ADR-004).
+  - Audio playback stays on the existing VideoContentJob/VideoQueue/VideoPlayerDev pipeline through the audio-only DASH path. Do not introduce a separate audio engine without an ADR.
+  - SceneGraph UI components must not make HTTP requests directly; API access belongs in services under playlet-lib/src/components/Services/.
+  - Domain shapes are defined in docs/architecture/music-contracts.md and docs/architecture/music-library.md. Reference those contracts instead of inventing parallel shapes.
+  - Architecture decisions that change a provider, boundary, or playback strategy require an ADR in docs/adr/.
+
+rules:
+  proposal:
+    - State the Conventional Commit type/scope and the Gitflow branch (feature|fix|chore|refactor|test|docs)/<scope>-<slug> for the change.
+    - Include an explicit "Out of scope" section.
+  specs:
+    - Use OpenSpec Requirement/Scenario blocks with SHALL statements and concrete WHEN/THEN outcomes.
+    - Reference existing contracts and ADRs instead of duplicating them; state exact observable behavior and defaults.
+  design:
+    - Name the affected layers, files and shared files, plus tests; call out any device-only validation.
+  tasks:
+    - Include verification tasks for the relevant commands (npm run lint, npm run format, npm run test, npm run specs:validate) and Roku device checks when playback or UI behavior changes.
+
+operations:
+  apply:
+    guidance:
+      - Keep changes scoped to the OpenSpec change; update the change artifacts if implementation reveals a material design or scope change.
+      - Follow CONTRIBUTING.md branch and commit conventions.
+  archive:
+    guidance:
+      - Archive the change before merging behavior changes into staging so openspec/specs reflects the merged behavior.
+      - Run npm run specs:validate before finishing.

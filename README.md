@@ -23,9 +23,10 @@ npm run build:dev
 npm run test:build
 npm run lint
 npm run format
+npm run specs:validate
 ```
 
-Architecture decisions live in [`docs/adr/`](docs/adr/) and the music contracts in [`docs/architecture/music-contracts.md`](docs/architecture/music-contracts.md). For device testing copy `.env.example` to `.env` and fill in `ROKU_DEV_TARGET` and `ROKU_DEVPASSWORD`.
+Architecture decisions live in [`docs/adr/`](docs/adr/) and the music contracts in [`docs/architecture/music-contracts.md`](docs/architecture/music-contracts.md). Behavior specs and change plans live in [`openspec/`](openspec/) (see [`CONTRIBUTING.md`](CONTRIBUTING.md) for the spec-driven workflow). For device testing copy `.env.example` to `.env` and fill in `ROKU_DEV_TARGET` and `ROKU_DEVPASSWORD`.
 
 
 <!-- markdownlint-disable MD033 MD041 -->
